@@ -81,6 +81,7 @@ input[type=text],select{background:#1c1b19;color:var(--text);border:1px solid va
 .coach .ttl{font-weight:700;font-size:15px}
 .coach .ev{margin-left:auto;font-weight:700;background:#1c1b19;border-radius:4px;padding:2px 7px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .coach p{margin:4px 0 0}
+.coach .vline .ci{width:15px;height:15px;font-size:8px;margin-right:2px}
 .ci{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;font-weight:800;font-size:10px;vertical-align:middle;flex:none;letter-spacing:-.5px}
 .ci svg{width:62%;height:62%}
 .lines .ln{display:flex;gap:8px;padding:6px 4px;border-radius:4px;cursor:pointer;font-size:13px;align-items:baseline}
@@ -1931,6 +1932,83 @@ if (typeof module !== 'undefined') module.exports = Review;
     return S.evals[S.ply] || (S.ply === 0 || !S.analyzing ? S.live : null);
   }
   function infoAt(ply) { return S.cl && ply > 0 ? S.cl.moves[ply - 1] : null; }
+  function exploreMove() { var ex = S.mode === 'explore' && S.explore; return ex && ex.idx > 0 ? ex.moves[ex.idx - 1] : null; }
+  function curInfo() {
+    if (S.mode === 'game') return infoAt(S.ply);
+    var m = exploreMove(); return m && m.grade ? m.grade.info : null;
+  }
+
+  /* ---------------- Grading the moves of a variation ---------------- */
+  var GRADE_MS = 800, GRADE_DEPTH = 16; // time per position, and how deep a live evaluation must be to be used instead
+  var grading = null;
+  function gradeEngine() { return Engine.pool[1] || Engine.main; }
+  function exploreEval(ex, j) {
+    var pos = ex.positions[j], e = j === 0 && S.evals[ex.base];
+    if (e && (e.terminal || e.lines && e.lines[0])) return e;
+    return R.terminalEval(pos) || (ex.evals && ex.evals[pos.fen()]) || null;
+  }
+  function keepLive(fen, ev) {
+    var ex = S.mode === 'explore' && S.explore, l = ev.lines && ev.lines[0];
+    if (!ex || !l || l.depth < GRADE_DEPTH) return;
+    var all = ex.evals || (ex.evals = {}), old = all[fen];
+    if (!old || !old.lines[0] || l.depth > old.lines[0].depth) all[fen] = ev;
+  }
+  // The game up to where the variation starts, followed by the variation: graded by the same rules as the review.
+  function gradeWith(ex, j, before, after) {
+    var g = S.game, n = ex.base + j, evals = S.evals.slice(0, ex.base + 1);
+    var vg = { headers: g.headers, moves: g.moves.slice(0, ex.base).concat(ex.moves.slice(0, j)), positions: g.positions.slice(0, ex.base).concat(ex.positions.slice(0, j + 1)) };
+    for (var i = 1; i < j - 1; i++) evals[ex.base + i] = exploreEval(ex, i);
+    if (j > 1) evals[n - 2] = ex.moves[j - 2].grade ? ex.moves[j - 2].grade.before : exploreEval(ex, j - 2);
+    evals[n - 1] = before; evals[n] = after;
+    var cl = R.classify(vg, evals); vg._book = cl.book;
+    return { info: cl.moves[n - 1], before: before, text: function () { return R.explain(vg, evals, cl.moves[n - 1]); } };
+  }
+  function gradeMove(ex, j) {
+    var m = ex.moves[j - 1], p0 = ex.positions[j - 1], p1 = ex.positions[j], inst = gradeEngine(), before, after;
+    function search(pos, ms, only) {
+      var o = { depth: 40, movetime: ms, multipv: 1 }; if (only) o.searchmoves = only;
+      return inst.analyze(pos.fen(), o).then(function (raw) { return R.normalize(pos, raw || { lines: [] }); });
+    }
+    function get(k, pos) {
+      var e = exploreEval(ex, k); if (e) return Promise.resolve(e);
+      return search(pos, GRADE_MS).then(function (ev) { (ex.evals || (ex.evals = {}))[pos.fen()] = ev; return ev; });
+    }
+    return get(j - 1, p0).then(function (e) { before = e; return get(j, p1); }).then(function (e) {
+      after = e;
+      var g = gradeWith(ex, j, before, after), best = before.lines && before.lines[0];
+      if (!best || g.info.cls === 'book' || g.info.cls === 'forced') return g;
+      if (best.uci !== m.uci) {
+        // the played move searched from the same position as the best move, for a like-for-like comparison
+        return search(p0, GRADE_MS, [m.uci]).then(function (ev) {
+          var l = ev.lines[0]; if (!l || l.uci !== m.uci) return g;
+          return gradeWith(ex, j, Object.assign({}, before, { pl: { uci: l.uci, cp: l.cp, mate: l.mate, wp: l.wp } }), after);
+        });
+      }
+      if (before.lines[1] || g.info.wpBefore >= 99.5) return g;
+      // the best move was played: the second-best move tells if it was the only good one
+      var others = p0.moves().map(function (x) { return x.uci; }).filter(function (u) { return u !== best.uci; });
+      return search(p0, GRADE_MS / 2, others).then(function (ev) {
+        return ev.lines[0] ? gradeWith(ex, j, Object.assign({}, before, { lines: [best, ev.lines[0]] }), after) : g;
+      });
+    }).then(function (g) { m.grade = g; });
+  }
+  // One move at a time, the one on the board first.
+  function gradeVariation() {
+    var ex = S.mode === 'explore' && S.explore;
+    if (grading || !ex || !S.game || !Engine.ready || S.analyzing) return;
+    var j = ex.idx > 0 && !ex.moves[ex.idx - 1].grade ? ex.idx : ex.moves.findIndex(function (m) { return !m.grade; }) + 1;
+    if (!j) return;
+    if (gradeEngine() === Engine.main) Engine.stopLive();
+    var job = grading = {}, m = ex.moves[j - 1];
+    gradeMove(ex, j).catch(function () { m.grade = { info: null }; }).then(function () {
+      if (grading === job) grading = null;
+      if (S.mode === 'explore' && S.explore === ex) {
+        if (exploreMove() === m) renderBoard();
+        renderCoach();
+      }
+      requestLive(true);
+    });
+  }
 
   /* ---------------- Board ---------------- */
   var boardEl, sqEls = [], drag = null;
@@ -1963,8 +2041,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     return '<span class="ci ' + (extra || '') + '" style="background:' + c.color + '" title="' + c.label + '">' + inner + '</span>';
   }
   function renderBoard() {
-    var pos = curPos(), last = curLastMove(), info = null;
-    if (S.mode === 'game') info = infoAt(S.ply);
+    var pos = curPos(), last = curLastMove(), info = curInfo();
     if (S.mode === 'explore' && S.explore && S.explore.idx === 0) info = infoAt(S.explore.base);
     var legalTargets = {};
     if (S.selected != null) pos.moves().forEach(function (m) { if (m.from === S.selected) legalTargets[m.to] = m; });
@@ -2007,8 +2084,9 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function renderArrows(info) {
     var html = '', ev;
-    if (S.mode === 'game' && info && info.cls && ['best', 'book', 'forced', 'brilliant', 'great'].indexOf(info.cls) < 0 && !info.isBest) {
-      var b = S.evals[S.ply - 1] && S.evals[S.ply - 1].lines[0];
+    var vm = exploreMove();
+    if ((S.mode === 'game' || vm) && info && info.cls && ['best', 'book', 'forced', 'brilliant', 'great'].indexOf(info.cls) < 0 && !info.isBest) {
+      var be = vm ? vm.grade.before : S.evals[S.ply - 1], b = be && be.lines && be.lines[0];
       if (b) html += arrowSVG(C.sqIdx(b.uci.slice(0, 2)), C.sqIdx(b.uci.slice(2, 4)), '#81b64c');
     }
     if (S.mode === 'retry' && S.retry && S.retry.reveal) {
@@ -2167,14 +2245,17 @@ if (typeof module !== 'undefined') module.exports = Review;
     if (top < box.scrollTop + 10 || top > box.scrollTop + box.clientHeight - 40) box.scrollTop = top - box.clientHeight / 2;
   }
   var liveTimer = null;
-  function requestLive() {
+  function requestLive(graded) {
+    if (!Engine.ready || S.analyzing) { clearTimeout(liveTimer); return; }
+    gradeVariation();
+    // With a single engine thread the grades go first. Otherwise a finished grade doesn't restart the live lines.
+    if (gradeEngine() === Engine.main ? grading : graded) { if (!graded) clearTimeout(liveTimer); return; }
     clearTimeout(liveTimer);
-    if (!Engine.ready || S.analyzing) return;
     if (S.mode === 'game' && S.evals[S.ply] && S.evals[S.ply].lines && S.evals[S.ply].lines.length >= 2 && !S.wantDeep) { Engine.stopLive(); return; }
     if (S.mode === 'retry') return;
     liveTimer = setTimeout(function () {
       var fen = curPos().fen();
-      Engine.live(fen, function (ev) { if (curPos().fen() !== fen) return; S.live = ev; renderEvalBar(); renderCoach(); renderLines(); renderArrows(S.mode === 'game' ? infoAt(S.ply) : null); });
+      Engine.live(fen, function (ev) { if (curPos().fen() !== fen) return; S.live = ev; keepLive(fen, ev); renderEvalBar(); renderCoach(); renderLines(); renderArrows(curInfo()); });
     }, 120);
   }
 
@@ -2329,7 +2410,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function toggleThreat(pos) {
     var fen = pos.fen();
-    if (S.threat && S.threat.fen === fen) { S.threat = null; renderLines(); renderArrows(S.mode === 'game' ? infoAt(S.ply) : null); return; }
+    if (S.threat && S.threat.fen === fen) { S.threat = null; renderLines(); renderArrows(curInfo()); return; }
     var parts = fen.split(' '); parts[1] = parts[1] === 'w' ? 'b' : 'w'; parts[3] = '-';
     var nf = parts.join(' '), np;
     try { np = new C.Position(nf); } catch (e) { return; }
@@ -2344,7 +2425,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       if (m && m.captured) what = ' (takes the ' + C.NAMES[m.captured.toLowerCase()] + ')';
       if (l.mate != null && (np.turn === 'w' ? l.mate > 0 : l.mate < 0)) what = ' (mate in ' + Math.abs(l.mate) + ')';
       S.threat = { fen: fen, uci: l.uci, text: 'Threat: ' + l.san + what };
-      renderLines(); renderArrows(S.mode === 'game' ? infoAt(S.ply) : null);
+      renderLines(); renderArrows(curInfo());
       requestLive();
     });
   }
@@ -2376,13 +2457,21 @@ if (typeof module !== 'undefined') module.exports = Review;
       return;
     }
     if (S.mode === 'explore' && S.explore) {
-      var ex = S.explore, ev = S.live;
+      var ex = S.explore, ev = S.live, cur = exploreMove(), gi = curInfo(), ge = gi && gi.cls ? cur.grade.text() : null;
       var line = '';
-      ex.moves.forEach(function (m, j) { var pos = ex.positions[j]; if (m.color === 'w') line += pos.full + '. '; else if (j === 0) line += pos.full + '... '; line += (j === ex.idx - 1 ? '<b>' + esc(m.san) + '</b>' : esc(m.san)) + ' '; });
-      html = '<div class="coach"><span class="ci" style="background:#4f8fd9">⟲</span><div style="flex:1;min-width:0"><div class="ttl">Exploring a variation</div><p class="small">' + (line || '<span class="muted">Make a move on the board.</span>') + '</p>' +
-        '<div class="row" style="margin-top:8px"><button class="btn small" id="cBack">← Back to game (move ' + Math.max(1, Math.ceil(ex.base / 2)) + ')</button></div></div><span class="ev">' + (ev ? R.fmtEval(ev) : '…') + '</span></div>';
+      ex.moves.forEach(function (m, j) {
+        var pos = ex.positions[j], mi = m.grade && m.grade.info;
+        if (m.color === 'w') line += pos.full + '. '; else if (j === 0) line += pos.full + '... ';
+        line += (mi && mi.cls && ['best', 'excellent', 'good', 'forced'].indexOf(mi.cls) < 0 ? iconHTML(mi.cls) : '') + (j === ex.idx - 1 ? '<b>' + esc(m.san) + '</b>' : esc(m.san)) + ' ';
+      });
+      var better = ge && !gi.isBest && gi.bestSan && ['book', 'forced'].indexOf(gi.cls) < 0;
+      html = '<div class="coach">' + (ge ? iconHTML(gi.cls) : '<span class="ci" style="background:#4f8fd9">⟲</span>') + '<div style="flex:1;min-width:0"><div class="ttl"' + (ge ? ' style="color:' + CL[gi.cls].color + '">' + esc(ge.title) : '>Exploring a variation') + '</div>' +
+        (ge ? ge.lines.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') : cur && !cur.grade ? '<p class="muted">' + (S.analyzing ? 'The move is graded when the game analysis is done.' : 'Checking ' + esc(cur.san) + '…') + '</p>' : '') +
+        '<p class="small vline">' + (line ? (ge ? '<span class="muted">Variation:</span> ' : '') + line : '<span class="muted">Make a move on the board.</span>') + '</p>' +
+        '<div class="row" style="margin-top:8px">' + (better ? '<button class="btn small" id="cBetter">Show ' + esc(gi.bestSan) + '</button>' : '') + '<button class="btn small" id="cBack">← Back to game (move ' + Math.max(1, Math.ceil(ex.base / 2)) + ')</button></div></div><span class="ev">' + (ev ? R.fmtEval(ev) : '…') + '</span></div>';
       el.innerHTML = html;
       $('cBack').onclick = function () { var b = S.explore.base; S.mode = 'game'; S.explore = null; go(b); };
+      if ($('cBetter')) $('cBetter').onclick = function () { ex.idx--; playLine(cur.grade.before.lines[0]); };
       return;
     }
     var info2 = infoAt(S.ply), e = S.evals[S.ply];
