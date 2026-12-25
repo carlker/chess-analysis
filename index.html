@@ -159,10 +159,12 @@ header.top h1{white-space:nowrap}
 .uchip+.pill{margin-left:6px}
 .avatar{width:36px;height:36px;border-radius:8px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
 a.btn{text-decoration:none;color:var(--text);display:inline-block}
-.recent .it .res,.pk .res{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-weight:800;font-size:12px;background:#3a3733;color:#ccc;flex:none}
+.recent .it .res,.pk .res,#games .res{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-weight:800;font-size:12px;background:#3a3733;color:#ccc;flex:none}
 .res.win{background:#5d8a2e;color:#fff}.res.loss{background:#a33b2d;color:#fff}.res.draw{background:#6b6864;color:#fff}
-#picker .it{display:flex;gap:8px;align-items:center;padding:8px;border-radius:6px;cursor:pointer;background:#1c1b19;margin-bottom:6px}
-#picker .it:hover{background:#3a3733}
+.gmlist{max-height:min(420px,55vh);overflow:auto;margin-top:8px}
+.gmlist .it:last-child{margin-bottom:0}
+#games .it,#picker .it{display:flex;gap:8px;align-items:center;padding:8px;border-radius:6px;cursor:pointer;background:#1c1b19;margin-bottom:6px}
+#games .it:hover,#picker .it:hover{background:#3a3733}
 .sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;text-align:center}
 .big2{font-size:18px;font-weight:800}
 .bookrow{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.chip.bk{padding:4px 10px;font-weight:600}
@@ -181,6 +183,7 @@ a.btn{text-decoration:none;color:var(--text);display:inline-block}
 <header class="top"><h1><span class="logo">♞</span>Game Review</h1><button class="uchip" id="userChip">Sign in</button><span class="pill" id="engine">Loading engine…</span></header>
 <main class="layout">
   <section class="board-col">
+    <div id="gamesTop"></div>
     <div class="pastebox hidden" id="topPaste" style="margin:0 0 10px"><b>Review your latest game</b><textarea id="topPasteTa" rows="2" placeholder="Tap here and choose Paste — the review starts by itself"></textarea></div>
     <div class="player" id="pTop"></div>
     <div class="board-wrap">
@@ -213,6 +216,7 @@ a.btn{text-decoration:none;color:var(--text);display:inline-block}
     <div class="panel" id="p-train"></div>
     <div class="panel act" id="p-import">
       <div class="card" id="account"></div>
+      <div class="card hidden" id="games"></div>
       <div class="card hidden" id="picker"></div>
       <div class="card hidden" id="stats"></div>
       <div class="banner hidden" id="impMsg"></div>
@@ -1897,8 +1901,11 @@ if (typeof module !== 'undefined') module.exports = Review;
     var meta = reviewMeta(g), data = { pgn: pgnOf(g), evals: compactEvals(S.evals), cmp: S.cmp, cc: S.cc };
     list = list.filter(function (x) { return x.id !== id; });
     list.unshift(Object.assign({ id: id, player: myName() }, meta, data));
-    list = list.slice(0, 15);
-    try { localStorage.setItem('gr.recent', JSON.stringify(list)); } catch (e) { try { localStorage.setItem('gr.recent', JSON.stringify(list.slice(0, 3))); } catch (e2) { } }
+    // Keep as many reviews as fit: when the browser's storage is full, drop the oldest first.
+    list = list.slice(0, 60);
+    while (list.length) {
+      try { localStorage.setItem('gr.recent', JSON.stringify(list)); break; } catch (e) { list.pop(); }
+    }
     var pp = PP(); Cloud.write(pp + '/reviewdata/' + id, data).then(function () { return Cloud.write(pp + '/reviews/' + id, meta); });
     if (Cloud.list) { Cloud.list = Cloud.list.filter(function (x) { return x.id !== id; }); Cloud.list.unshift(Object.assign({ id: id }, meta)); }
     renderRecent();
@@ -2231,7 +2238,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
 
   /* ---------------- Rendering ---------------- */
-  function renderTopPaste() { var tp = $('topPaste'); if (tp) tp.classList.toggle('hidden', !!S.game || !myName()); }
+  function renderTopPaste() { var tp = $('topPaste'); if (tp) tp.classList.toggle('hidden', !!S.game || !myName() || Games.shown()); placeGames(); }
   function renderAll() {
     renderTopPaste();
     renderBoard(); renderPlayers(); renderEvalBar(); renderCoach(); renderLines(); renderGraph(); markMoveList(); renderReview(); renderControls();
@@ -2611,9 +2618,10 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function renderRecent() {
     renderStats();
+    renderGames();
     var list = allRecent(), el = $('recent'), me = myName().toLowerCase();
     if (!list.length) { el.innerHTML = '<div class="muted small">Games you review are saved here' + (Cloud.db ? ' and synced to your other devices.' : ' (in this browser).') + '</div>'; return; }
-    el.innerHTML = list.slice(0, 40).map(function (x) {
+    el.innerHTML = list.slice(0, 60).map(function (x) {
       var r = resultFor(x, me), opp = me && (x.white || '').toLowerCase() === me ? x.black : me && (x.black || '').toLowerCase() === me ? x.white : null;
       var oppElo = opp ? ((x.white || '').toLowerCase() === me ? x.blackElo : x.whiteElo) : '';
       var title = opp ? 'vs ' + esc(opp) + (oppElo ? ' <span class="muted">(' + esc(oppElo) + ')</span>' : '') : esc(x.white) + ' vs ' + esc(x.black);
@@ -2725,9 +2733,91 @@ if (typeof module !== 'undefined') module.exports = Review;
       el.querySelectorAll('.cp').forEach(function (b) { b.onclick = function () { copyText(b.dataset.t); }; });
     }
     el.querySelectorAll('.pl').forEach(function (b) { b.onclick = function () { setMyName(b.dataset.u); }; });
+    renderGames();
     renderTopPaste();
     var chip = $('userChip');
     if (chip) { chip.textContent = u ? u : 'Sign in'; chip.classList.toggle('hidden', false); }
+  }
+  /* ---------------- Latest games, straight from chess.com ---------------- */
+  var Games = {
+    MAX: 25, MONTHS: 12, by: {},
+    cur: function () { return myName() ? this.by[pkey(myName())] : null; },
+    shown: function () { var g = this.cur(); return !!(g && g.list && g.list.length); },
+    get: function (url) {
+      // no-cache: ask chess.com whether there is something newer than the browser's copy
+      return fetch(url, { cache: 'no-cache' }).then(function (r) {
+        if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+        return r.json();
+      });
+    },
+    load: function (name) {
+      var self = this, key = pkey(name), g = this.by[key] || (this.by[key] = { list: null });
+      if (g.loading) return;
+      g.loading = true; g.err = '';
+      this.get('https://api.chess.com/pub/player/' + encodeURIComponent(name.toLowerCase()) + '/games/archives').then(function (d) {
+        var urls = (d.archives || []).filter(function (u) { return String(u).indexOf('https://api.chess.com/') === 0; }).slice(-self.MONTHS), out = [];
+        // newest month first, further back only until the list is full
+        function next() {
+          if (!urls.length || out.length >= self.MAX) return out;
+          return self.get(urls.pop()).then(function (m) {
+            out = out.concat((m.games || []).filter(function (x) { return x.pgn && (x.rules || 'chess') === 'chess'; }));
+            return next();
+          });
+        }
+        return next();
+      }).then(function (out) {
+        out.sort(function (a, b) { return (b.end_time || 0) - (a.end_time || 0); });
+        g.list = out.slice(0, self.MAX).map(function (x) { return { pgn: x.pgn, h: hdrs(x.pgn), end: x.end_time || 0, tclass: x.time_class || '' }; });
+        g.at = Date.now();
+      }).catch(function (e) {
+        g.err = e.status === 404 ? 'chess.com has no player called “' + name + '”. Check the spelling.' :
+          e.status === 429 ? 'chess.com is busy right now. Wait a minute and tap ↻.' :
+          'Could not get games from chess.com. Check your connection and tap ↻.';
+      }).then(function () {
+        g.loading = false;
+        if (pkey(myName()) === key) { renderGames(); renderTopPaste(); }
+      });
+      renderGames();
+    }
+  };
+  // On a narrow screen the list sits above the board until a game is open, otherwise in the Import tab.
+  function placeGames() {
+    var el = $('games'); if (!el) return;
+    if (window.innerWidth < 920 && !S.game) { if (el.parentNode !== $('gamesTop')) $('gamesTop').appendChild(el); }
+    else if (el.parentNode !== $('p-import')) $('p-import').insertBefore(el, $('account'));
+  }
+  function renderGames() {
+    var el = $('games'); if (!el) return;
+    var u = myName(); el.classList.toggle('hidden', !u); if (!u) { el.innerHTML = ''; return; }
+    var g = Games.cur(); if (!g) { Games.load(u); return; }
+    var me = u.toLowerCase(), done = {}, old = el.querySelector('.gmlist'), top = old && el.dataset.u === me ? old.scrollTop : 0;
+    allRecent().forEach(function (x) { if (x.key && !done[x.key]) done[x.key] = x; });
+    var note = g.err ? '<div class="banner err" style="margin:8px 0 0">' + esc(g.err) + '</div>' : '';
+    var body = !g.list ? (g.loading ? '<div class="small muted" style="margin-top:8px">Getting your games from chess.com…</div>' : '') :
+      !g.list.length ? '<div class="small muted" style="margin-top:8px">No finished games in the last year.</div>' :
+      '<div class="gmlist">' + g.list.map(function (x, i) {
+        var h = x.h, isW = (h.White || '').toLowerCase() === me, r = resultFor({ white: h.White, black: h.Black, result: h.Result }, me), rv = done[gameKey(h)];
+        var acc = rv ? (isW ? rv.accW : rv.accB) : null, elo = isW ? h.BlackElo : h.WhiteElo;
+        var eco = (h.ECOUrl || '').split('/').pop().replace(/-/g, ' ').replace(/\.\.\..*/, '');
+        var when = x.end ? new Date(x.end * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+        return '<div class="it" data-i="' + i + '" role="button" tabindex="0"><span class="res ' + r + '">' + (r === 'win' ? 'W' : r === 'loss' ? 'L' : r === 'draw' ? '½' : '•') + '</span><div style="min-width:0;flex:1"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ' + esc(isW ? h.Black : h.White) + (elo ? ' <span class="muted">(' + esc(elo) + ')</span>' : '') + '</div><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc([when, x.tclass, eco].filter(Boolean).join(' · ')) + '</div></div>' +
+          (rv ? '<span class="small" style="color:var(--accent);font-weight:700;white-space:nowrap" title="Reviewed">✓ ' + (acc != null ? fmtAcc(acc) : '') + '</span>' : '') + '</div>';
+      }).join('') + '</div>';
+    el.dataset.u = me;
+    el.innerHTML = '<div class="row"><b style="flex:1">Your games</b>' + (g.at ? '<span class="small muted">' + new Date(g.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</span>' : '') +
+      '<button class="btn small" id="gmRefresh" title="Get the latest games from chess.com" aria-label="Refresh"' + (g.loading ? ' disabled' : '') + '>' + (g.loading ? '…' : '↻') + '</button></div>' + note + body;
+    if (top) el.querySelector('.gmlist').scrollTop = top;
+    $('gmRefresh').onclick = function () { Games.load(u); };
+    el.querySelectorAll('.it').forEach(function (d) {
+      d.onclick = function () {
+        var x = g.list[+d.dataset.i], rv = done[gameKey(x.h)];
+        $('impMsg').classList.add('hidden');
+        var saved = rv && document.querySelector('#recent .it[data-id="' + rv.id + '"]');
+        if (saved) { saved.click(); return; }
+        try { loadText(x.pgn, { single: true }); } catch (err) { showErr(err.message); switchTab('import'); }
+      };
+      d.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); d.click(); } };
+    });
   }
   function shortcutHelp(u) {
     var api = 'https://api.chess.com/pub/player/' + u.toLowerCase() + '/games/archives';
@@ -2867,7 +2957,12 @@ if (typeof module !== 'undefined') module.exports = Review;
       else if (e.key === 'f') $('bFlip').click();
       else if (e.key === 'Escape' && S.mode !== 'game') { if (S.mode === 'retry') { var p = S.retry.ply; exitRetry(); go(p); } else { var b = S.explore.base; S.mode = 'game'; S.explore = null; go(b); } }
     });
-    window.addEventListener('resize', function () { placeCoach(); renderGraph(); });
+    window.addEventListener('resize', function () { placeCoach(); placeGames(); renderGraph(); });
+    // Coming back to the page, for example from the chess.com app, picks up new games.
+    document.addEventListener('visibilitychange', function () {
+      var g = Games.cur();
+      if (!document.hidden && g && !g.loading && Date.now() - (g.at || 0) > 60000) Games.load(myName());
+    });
     placeCoach();
     renderRecent();
     renderAll();

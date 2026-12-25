@@ -1,6 +1,8 @@
 # Chess Analysis
 
-Game Review: reviews chess games in the browser with Stockfish. Everything runs on your own device, and reviews are saved in the browser.
+Game Review: shows your latest chess.com games and reviews them with Stockfish. Everything runs on your own device, and reviews are saved in the browser.
+
+Live at https://carlker.github.io/chess-analysis/
 
 ## Run it
 
