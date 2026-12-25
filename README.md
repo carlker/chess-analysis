@@ -2,6 +2,8 @@
 
 Game Review: shows your latest chess.com games and reviews them with Stockfish. Everything runs on your own device, and reviews are saved in the browser.
 
+Visits can be counted with GoatCounter, without cookies: set `Stats.CODE` in `index.html`. Usernames are only sent from players who agree to it.
+
 Live at https://carlker.github.io/chess-analysis/
 
 ## Run it

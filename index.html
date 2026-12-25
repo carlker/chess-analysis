@@ -2704,14 +2704,48 @@ if (typeof module !== 'undefined') module.exports = Review;
     return 'https://api.chess.com/pub/player/' + encodeURIComponent(u.toLowerCase()) + '/games/' + d.getFullYear() + '/' + mm + '/pgn';
   }
   var APP_URL = location.origin + location.pathname;
+  /* ---------------- Visitor statistics (GoatCounter, no cookies) ---------------- */
+  // Counts visits, and which chess.com usernames are used if the player has agreed to it (gr.shareName).
+  var Stats = {
+    CODE: '', // the xxx in https://xxx.goatcounter.com. Empty: nothing is counted.
+    HOST: 'carlker.github.io', // copies of the page and local tests are not counted
+    GAP: 30 * 60000, visitAt: 0, sent: {},
+    on: function () { return !!this.CODE && location.hostname === this.HOST; },
+    send: function (path, title, event) {
+      var q = { p: path, t: title, s: screen.width, rnd: Math.random().toString(36).slice(2, 7) };
+      if (event) q.e = 'true'; else if (document.referrer) q.r = document.referrer;
+      if (navigator.webdriver) q.b = 153;
+      var url = 'https://' + this.CODE + '.goatcounter.com/count?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
+      try { if (navigator.sendBeacon && navigator.sendBeacon(url)) return; } catch (e) { }
+      new Image().src = url;
+    },
+    visit: function () {
+      if (!this.on() || Date.now() - this.visitAt < this.GAP) return;
+      this.visitAt = Date.now();
+      this.send(location.pathname, document.title);
+    },
+    // Called once chess.com has confirmed that the player exists.
+    player: function (name) {
+      var k = pkey(name);
+      if (!this.on() || store('gr.shareName') !== true || Date.now() - (this.sent[k] || 0) < this.GAP) return;
+      this.sent[k] = Date.now();
+      this.send('player/' + name.toLowerCase(), 'Player ' + name.toLowerCase(), true);
+    },
+    share: function (yes) {
+      store('gr.shareName', yes);
+      var g = Games.cur(); if (yes && g && g.list) this.player(myName());
+      renderAccount();
+    }
+  };
   function renderAccount() {
     var el = $('account'); if (!el) return;
     var u = myName(), others = knownPlayers().filter(function (x) { return pkey(x) !== pkey(u); });
     if (!u) {
       el.innerHTML = '<b>Who is playing?</b><p class="small muted" style="margin:4px 0 8px">Enter your chess.com username. Everyone gets their own reviews, stats and training.</p>' +
         (others.length ? '<div class="row" style="margin-bottom:8px">' + others.map(function (x) { return '<button class="btn small pl" data-u="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
-        '<div class="row"><input type="text" id="accUser" placeholder="chess.com username" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"><button class="btn primary" id="accSave">Start</button></div>';
-      $('accSave').onclick = function () { var v = $('accUser').value.trim(); if (v) setMyName(v); };
+        '<div class="row"><input type="text" id="accUser" placeholder="chess.com username" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"><button class="btn primary" id="accSave">Start</button></div>' +
+        (Stats.on() && store('gr.shareName') !== false ? '<p class="small muted" style="margin:8px 0 0">When you tap Start, the owner of this page can see that your username is used here. You can turn that off afterwards.</p>' : '');
+      $('accSave').onclick = function () { var v = $('accUser').value.trim(); if (!v) return; if (Stats.on() && store('gr.shareName') !== false) store('gr.shareName', true); setMyName(v); };
       $('accUser').onkeydown = function (e) { if (e.key === 'Enter') $('accSave').click(); };
     } else {
       el.innerHTML = '<div class="row"><div class="avatar">' + esc(u.charAt(0).toUpperCase()) + '</div><div style="flex:1;min-width:0"><div style="font-weight:700">' + esc(u) + '</div><div class="small muted">' + (Cloud.db ? 'Reviews synced' : 'Saved in this browser') + '</div></div>' +
@@ -2721,7 +2755,9 @@ if (typeof module !== 'undefined') module.exports = Review;
         '<div class="small muted" style="margin:10px 0 6px">Or open a whole month:</div><div class="row">' +
         '<a class="btn small" target="_blank" rel="noopener" href="' + esc(monthUrl(u, 0)) + '">This month</a>' +
         '<a class="btn small" target="_blank" rel="noopener" href="' + esc(monthUrl(u, 1)) + '">Last month</a>' +
-        '<a class="btn small" target="_blank" rel="noopener" href="https://www.chess.com/games/archive/' + esc(encodeURIComponent(u)) + '">All games</a></div>';
+        '<a class="btn small" target="_blank" rel="noopener" href="https://www.chess.com/games/archive/' + esc(encodeURIComponent(u)) + '">All games</a></div>' +
+        (Stats.on() ? '<label class="small muted" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="accShare"' + (store('gr.shareName') === true ? ' checked' : '') + '> Let the owner of this page see my username</label>' : '');
+      if ($('accShare')) $('accShare').onchange = function () { Stats.share($('accShare').checked); };
       $('accSwitch').onchange = function () {
         var v = $('accSwitch').value; if (!v) return;
         if (v === '__new') { store('gr.me', ''); renderAccount(); renderRecent(); setTimeout(function () { var i = $('accUser'); if (i) i.focus(); }, 0); return; }
@@ -2769,6 +2805,7 @@ if (typeof module !== 'undefined') module.exports = Review;
         out.sort(function (a, b) { return (b.end_time || 0) - (a.end_time || 0); });
         g.list = out.slice(0, self.MAX).map(function (x) { return { pgn: x.pgn, h: hdrs(x.pgn), end: x.end_time || 0, tclass: x.time_class || '' }; });
         g.at = Date.now();
+        Stats.player(name);
       }).catch(function (e) {
         g.err = e.status === 404 ? 'chess.com has no player called “' + name + '”. Check the spelling.' :
           e.status === 429 ? 'chess.com is busy right now. Wait a minute and tap ↻.' :
@@ -2803,11 +2840,14 @@ if (typeof module !== 'undefined') module.exports = Review;
         return '<div class="it" data-i="' + i + '" role="button" tabindex="0"><span class="res ' + r + '">' + (r === 'win' ? 'W' : r === 'loss' ? 'L' : r === 'draw' ? '½' : '•') + '</span><div style="min-width:0;flex:1"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ' + esc(isW ? h.Black : h.White) + (elo ? ' <span class="muted">(' + esc(elo) + ')</span>' : '') + '</div><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc([when, x.tclass, eco].filter(Boolean).join(' · ')) + '</div></div>' +
           (rv ? '<span class="small" style="color:var(--accent);font-weight:700;white-space:nowrap" title="Reviewed">✓ ' + (acc != null ? fmtAcc(acc) : '') + '</span>' : '') + '</div>';
       }).join('') + '</div>';
+    // Players who signed in before the statistics existed are asked once.
+    var ask = Stats.on() && store('gr.shareName') == null ? '<div class="banner" style="margin:8px 0 0"><div class="small">Can the owner of this page see that your username is used here?</div><div class="row" style="margin-top:6px"><button class="btn small primary" id="shYes">Yes</button><button class="btn small" id="shNo">No</button></div></div>' : '';
     el.dataset.u = me;
     el.innerHTML = '<div class="row"><b style="flex:1">Your games</b>' + (g.at ? '<span class="small muted">' + new Date(g.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</span>' : '') +
-      '<button class="btn small" id="gmRefresh" title="Get the latest games from chess.com" aria-label="Refresh"' + (g.loading ? ' disabled' : '') + '>' + (g.loading ? '…' : '↻') + '</button></div>' + note + body;
+      '<button class="btn small" id="gmRefresh" title="Get the latest games from chess.com" aria-label="Refresh"' + (g.loading ? ' disabled' : '') + '>' + (g.loading ? '…' : '↻') + '</button></div>' + ask + note + body;
     if (top) el.querySelector('.gmlist').scrollTop = top;
     $('gmRefresh').onclick = function () { Games.load(u); };
+    if (ask) { $('shYes').onclick = function () { Stats.share(true); }; $('shNo').onclick = function () { Stats.share(false); }; }
     el.querySelectorAll('.it').forEach(function (d) {
       d.onclick = function () {
         var x = g.list[+d.dataset.i], rv = done[gameKey(x.h)];
@@ -2960,6 +3000,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     window.addEventListener('resize', function () { placeCoach(); placeGames(); renderGraph(); });
     // Coming back to the page, for example from the chess.com app, picks up new games.
     document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) Stats.visit();
       var g = Games.cur();
       if (!document.hidden && g && !g.loading && Date.now() - (g.at || 0) > 60000) Games.load(myName());
     });
@@ -2967,6 +3008,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     renderRecent();
     renderAll();
     Engine.start();
+    Stats.visit();
   }
   init();
 })();
