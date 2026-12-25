@@ -2743,12 +2743,20 @@ if (typeof module !== 'undefined') module.exports = Review;
     MAX: 25, MONTHS: 12, by: {},
     cur: function () { return myName() ? this.by[pkey(myName())] : null; },
     shown: function () { var g = this.cur(); return !!(g && g.list && g.list.length); },
-    get: function (url) {
+    get: function (url, text) {
       // no-store: never answer with a copy the browser has saved
       return fetch(url, { cache: 'no-store' }).then(function (r) {
         if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
-        return r.json();
+        return text ? r.text() : r.json();
       });
+    },
+    // The same month as a PGN file, in the shape of the JSON answer.
+    fromPgn: function (text) {
+      return splitGames(text).map(function (t) {
+        var h = hdrs(t), d = (h.EndDate || h.UTCDate || '').replace(/\./g, '-'), end = Date.parse(d + 'T' + (h.EndTime || h.UTCTime) + 'Z') / 1000 || 0;
+        var tc = h.TimeControl || '', p = tc.split('+'), sec = +p[0] + 40 * (+p[1] || 0);
+        return { pgn: t, end_time: end, rules: h.Variant || h.SetUp ? 'other' : 'chess', time_class: tc.indexOf('/') > 0 ? 'daily' : sec < 180 ? 'bullet' : sec < 600 ? 'blitz' : sec ? 'rapid' : '', link: h.Link };
+      }).filter(function (x) { return x.link; });
     },
     // chess.com can publish a game several minutes after it ended, so a check that finds nothing new is repeated.
     WAITS: [20, 40, 60, 60, 60, 60, 120, 120, 120, 120, 120],
@@ -2772,16 +2780,30 @@ if (typeof module !== 'undefined') module.exports = Review;
       g.loading = true; g.err = '';
       this.get('https://api.chess.com/pub/player/' + encodeURIComponent(name.toLowerCase()) + '/games/archives').then(function (d) {
         var urls = (d.archives || []).filter(function (u) { return String(u).indexOf('https://api.chess.com/') === 0; }).slice(-self.MONTHS), out = [];
+        // chess.com's servers can hand out an old copy of the month for half an hour or more. The PGN file is
+        // stored separately and is often newer, so ask for both.
+        var pgn = urls.length ? self.get(urls[urls.length - 1] + '/pgn', true).then(self.fromPgn).catch(function () { return []; }) : Promise.resolve([]);
         // newest month first, further back only until the list is full
         function next() {
-          if (!urls.length || out.length >= self.MAX) return out;
+          if (!urls.length || out.length >= self.MAX) return Promise.resolve(out);
           return self.get(urls.pop()).then(function (m) {
             out = out.concat((m.games || []).filter(function (x) { return x.pgn && (x.rules || 'chess') === 'chess'; }));
             return next();
           });
         }
-        return next();
+        return next().then(function (out) {
+          return pgn.then(function (more) {
+            var seen = {};
+            return out.concat(more).filter(function (x) {
+              if ((x.rules || 'chess') !== 'chess') return false;
+              var k = gameKey(hdrs(x.pgn)); if (seen[k]) return false; seen[k] = 1; return true;
+            });
+          });
+        });
       }).then(function (out) {
+        // Never lose a game that an earlier answer already had.
+        var have = {}; out.forEach(function (x) { have[gameKey(hdrs(x.pgn))] = 1; });
+        (g.list || []).forEach(function (x) { if (!have[gameKey(x.h)]) out.push({ pgn: x.pgn, end_time: x.end, time_class: x.tclass }); });
         out.sort(function (a, b) { return (b.end_time || 0) - (a.end_time || 0); });
         g.list = out.slice(0, self.MAX).map(function (x) { return { pgn: x.pgn, h: hdrs(x.pgn), end: x.end_time || 0, tclass: x.time_class || '' }; });
         g.at = Date.now();
@@ -2812,7 +2834,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     var me = u.toLowerCase(), done = {}, old = el.querySelector('.gmlist'), top = old && el.dataset.u === me ? old.scrollTop : 0;
     allRecent().forEach(function (x) { if (x.key && !done[x.key]) done[x.key] = x; });
     var note = g.err ? '<div class="banner err" style="margin:8px 0 0">' + esc(g.err) + '</div>' : '';
-    if (!note && g.tries != null) note = '<div class="small muted" style="margin-top:8px">No new games yet. chess.com can take a few minutes after a game ends. Checking again automatically.</div>';
+    if (!note && g.tries != null) note = '<div class="small muted" style="margin-top:8px">No new games yet. chess.com can take a while after a game ends. Checking again automatically. In a hurry? Paste the PGN from the chess.com app.</div>';
     var body = !g.list ? (g.loading ? '<div class="small muted" style="margin-top:8px">Getting your games from chess.com…</div>' : '') :
       !g.list.length ? '<div class="small muted" style="margin-top:8px">No finished games in the last year.</div>' :
       '<div class="gmlist">' + g.list.map(function (x, i) {
