@@ -246,7 +246,7 @@ a.btn{text-decoration:none;color:var(--text);display:inline-block}
         <li>Paste it above and press <b>Analyze game</b>. Clock times in the PGN are used for time tips.</li>
       </ol>
       <p class="small muted">Tip: open a whole month of games (the "This month" button) and tap <b>Review all new</b> — every game is reviewed and saved, your stats fill up, and your mistakes become puzzles in the <b>Train</b> tab.</p>
-      <h3>Your reviews</h3>
+      <h3 class="recentHead">Your reviews</h3>
       <div class="recent" id="recent"></div>
       <p class="small muted" style="margin-top:14px">Engine: Stockfish 19 (Stockfish.js, GPLv3) running locally in your browser. Openings: chess-opening-info (ISC) and the gm2001 master-games book. Pieces: Cburnett (CC BY-SA 3.0) via cm-chessboard. Accuracy uses a win-probability model; the estimated game rating is a rough guide, not an official rating.</p>
     </div>
@@ -1804,6 +1804,78 @@ if (typeof module !== 'undefined') module.exports = Review;
     if (save && S.batch) { S.batch.i++; setTimeout(runBatch, 300); }
   }
 
+  /* ---------------- Saved reviews ---------------- */
+  // Every review is kept in the browser's database. The list in memory is what the page reads.
+  // Without a database (some private windows) the newest reviews go in localStorage instead.
+  var Saved = {
+    list: store('gr.recent') || [], db: null, ready: null,
+    open: function () {
+      var self = this;
+      return this.ready = new Promise(function (res, rej) {
+        var q = indexedDB.open('game-review', 1);
+        q.onupgradeneeded = function () { q.result.createObjectStore('reviews', { keyPath: 'id' }); };
+        q.onsuccess = function () { res(q.result); }; q.onerror = q.onblocked = function () { rej(q.error); };
+      }).then(function (db) {
+        return new Promise(function (res, rej) {
+          var q = db.transaction('reviews').objectStore('reviews').getAll();
+          q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); };
+        }).then(function (rows) {
+          self.db = db;
+          db.onversionchange = function () { db.close(); self.db = null; };
+          var have = {}; self.list.forEach(function (x) { have[x.id] = 1; });
+          var old = self.list.slice();
+          self.list = self.list.concat(rows.filter(function (x) { return !have[x.id]; }));
+          self.sort();
+          // reviews from before the database: move them, and clear the old copy only once they are safely written
+          return old.length ? self.write(old).then(function (ok) { if (ok) try { localStorage.removeItem('gr.recent'); } catch (e) { } }) : null;
+        });
+      }).catch(function () { }).then(function () { renderRecent(); });
+    },
+    sort: function () { this.list.sort(function (a, b) { return (b.t || 0) - (a.t || 0); }); },
+    get: function (id) { return this.list.filter(function (x) { return x.id === id; })[0] || null; },
+    write: function (items) {
+      var self = this;
+      if (!this.db) return Promise.resolve(this.fallback());
+      return new Promise(function (res) {
+        try {
+          var tx = self.db.transaction('reviews', 'readwrite'), os = tx.objectStore('reviews');
+          items.forEach(function (x) { os.put(x); });
+          tx.oncomplete = function () { res(true); }; tx.onerror = tx.onabort = function () { res(self.fallback()); };
+        } catch (e) { res(self.fallback()); }
+      });
+    },
+    fallback: function () {
+      var l = this.list.slice(0, 60);
+      while (l.length) { try { localStorage.setItem('gr.recent', JSON.stringify(l)); break; } catch (e) { l.pop(); } }
+      return false;
+    },
+    put: function (x) {
+      this.list = this.list.filter(function (y) { return y.id !== x.id; }); this.list.unshift(x);
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
+      return this.write([x]);
+    },
+    del: function (id) {
+      this.list = this.list.filter(function (x) { return x.id !== id; });
+      if (store('gr.recent')) this.fallback();
+      try { if (this.db) this.db.transaction('reviews', 'readwrite').objectStore('reviews').delete(id); } catch (e) { }
+    },
+    backup: function () {
+      var a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'game-review', v: 1, reviews: this.list })], { type: 'application/json' }));
+      a.href = url; a.download = 'game-review-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    },
+    // Adds the reviews of a backup file. Returns how many were new.
+    restore: function (text) {
+      var d = JSON.parse(text), have = {}, str = function (v) { return v == null ? '' : String(v); };
+      if (!d || d.app !== 'game-review' || !Array.isArray(d.reviews)) throw new Error('This is not a backup from Game Review.');
+      this.list.forEach(function (x) { have[x.id] = have[x.key] = 1; });
+      var add = d.reviews.filter(function (x) { return x && typeof x.id === 'string' && typeof x.pgn === 'string' && Array.isArray(x.evals) && !have[x.id] && !have[x.key]; });
+      add.forEach(function (x) { x.accV = 0; x.marks = +x.marks || 0; ['accW', 'accB'].forEach(function (k) { x[k] = x[k] == null ? null : +x[k]; }); });
+      this.list = this.list.concat(add); this.sort(); this.write(add);
+      return add.length;
+    }
+  };
+
   /* ---------------- Recent games ---------------- */
   function compactEvals(evals) {
     return evals.map(function (e) {
@@ -1891,7 +1963,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     if (S.game) { var me = u.toLowerCase(); S.persp = me && (S.game.headers.Black || '').toLowerCase() === me ? 'b' : 'w'; renderReview(); }
   }
   function allRecent() {
-    var local = store('gr.recent') || [], cloud = Cloud.list || [], map = {};
+    var local = Saved.list, cloud = Cloud.list || [], map = {};
     cloud.forEach(function (x) { map[x.id] = Object.assign({}, x); });
     local.forEach(function (x) { map[x.id] = Object.assign({}, map[x.id] || {}, x); });
     var me = pkey(myName());
@@ -1916,9 +1988,8 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function saveCmp() {
     if (!S.savedId) return;
-    var list = store('gr.recent') || [];
-    list.forEach(function (x) { if (x.id === S.savedId) { x.cmp = S.cmp; x.cc = S.cc; x.marks = Object.keys(S.cmp).length; } });
-    try { localStorage.setItem('gr.recent', JSON.stringify(list)); } catch (e) { }
+    var it = Saved.get(S.savedId);
+    if (it) { it.cmp = S.cmp; it.cc = S.cc; it.marks = Object.keys(S.cmp).length; Saved.write([it]); }
     clearTimeout(saveCmp.t);
     saveCmp.t = setTimeout(function () {
       if (!S.cl || !S.savedId) return;
@@ -1943,26 +2014,26 @@ if (typeof module !== 'undefined') module.exports = Review;
   // Reviews saved before the accuracy was fitted to chess.com get their numbers recalculated once.
   var ACC_VERSION = 3;
   function updateSaved() {
-    var list = store('gr.recent') || [], changed = false;
-    list.forEach(function (x) {
-      if (x.accV === ACC_VERSION || !x.pgn || !x.evals) return;
-      try { var g = C.parsePGN(x.pgn), sum = R.summarize(g, R.classify(g, x.evals)); x.accW = sum.w.accuracy; x.accB = sum.b.accuracy; x.ratW = sum.w.rating; x.ratB = sum.b.rating; } catch (e) { }
-      x.accV = ACC_VERSION; changed = true;
-    });
-    if (changed) { store('gr.recent', list); renderRecent(); renderGames(); }
+    var todo = Saved.list.filter(function (x) { return x.accV !== ACC_VERSION && x.pgn && x.evals; });
+    if (!todo.length) return;
+    (function some() {
+      var part = todo.splice(0, 5);
+      part.forEach(function (x) {
+        try { var g = C.parsePGN(x.pgn), sum = R.summarize(g, R.classify(g, x.evals)); x.accW = sum.w.accuracy; x.accB = sum.b.accuracy; x.ratW = sum.w.rating; x.ratB = sum.b.rating; } catch (e) { }
+        x.accV = ACC_VERSION;
+      });
+      Saved.write(part);
+      if (todo.length) setTimeout(some, 20); else renderRecent();
+    })();
   }
   function saveRecent() {
-    var g = S.game, list = store('gr.recent') || [];
-    var id = S.savedId || ('g' + Date.now());
+    var g = S.game, key = gameKey(g.headers);
+    // a game reviewed again replaces its earlier review
+    var before = Saved.list.filter(function (x) { return x.key === key && g.headers.Link && pkey(x.player) === pkey(myName()); })[0];
+    var id = S.savedId || (before && before.id) || ('g' + Date.now());
     S.savedId = id;
     var meta = reviewMeta(g), data = { pgn: pgnOf(g), evals: compactEvals(S.evals), cmp: S.cmp, cc: S.cc };
-    list = list.filter(function (x) { return x.id !== id; });
-    list.unshift(Object.assign({ id: id, player: myName(), accV: ACC_VERSION }, meta, data));
-    // Keep as many reviews as fit: when the browser's storage is full, drop the oldest first.
-    list = list.slice(0, 60);
-    while (list.length) {
-      try { localStorage.setItem('gr.recent', JSON.stringify(list)); break; } catch (e) { list.pop(); }
-    }
+    Saved.put(Object.assign({ id: id, player: myName(), accV: ACC_VERSION }, meta, data));
     var pp = PP(); Cloud.write(pp + '/reviewdata/' + id, data).then(function () { return Cloud.write(pp + '/reviews/' + id, meta); });
     if (Cloud.list) { Cloud.list = Cloud.list.filter(function (x) { return x.id !== id; }); Cloud.list.unshift(Object.assign({ id: id }, meta)); }
     renderRecent();
@@ -2835,31 +2906,43 @@ if (typeof module !== 'undefined') module.exports = Review;
   function renderRecent() {
     renderStats();
     renderGames();
-    var list = allRecent(), el = $('recent'), me = myName().toLowerCase();
-    if (!list.length) { el.innerHTML = '<div class="muted small">Games you review are saved here' + (Cloud.db ? ' and synced to your other devices.' : ' (in this browser).') + '</div>'; return; }
-    el.innerHTML = list.slice(0, 60).map(function (x) {
+    // With a player chosen, the reviews are under "Your games" instead.
+    var el = $('recent'), list = allRecent(); el.parentNode.querySelector('.recentHead').classList.toggle('hidden', !!myName());
+    if (myName()) { el.innerHTML = ''; return; }
+    el.innerHTML = list.length ? recentRows(list) : '<div class="muted small">Games you review are saved here' + (Cloud.db ? ' and synced to your other devices.' : ' (in this browser).') + '</div>';
+    bindRecent(el);
+  }
+  function recentRows(list) {
+    var me = myName().toLowerCase();
+    return list.map(function (x) {
       var r = resultFor(x, me), opp = me && (x.white || '').toLowerCase() === me ? x.black : me && (x.black || '').toLowerCase() === me ? x.white : null;
       var oppElo = opp ? ((x.white || '').toLowerCase() === me ? x.blackElo : x.whiteElo) : '';
       var title = opp ? 'vs ' + esc(opp) + (oppElo ? ' <span class="muted">(' + esc(oppElo) + ')</span>' : '') : esc(x.white) + ' vs ' + esc(x.black);
       var gd = (x.date || '').replace(/\./g, '-'), gdate = /^\d{4}-\d{2}-\d{2}$/.test(gd) ? new Date(gd + 'T12:00:00').toLocaleDateString() : new Date(x.t).toLocaleDateString();
       var accMine = me ? ((x.white || '').toLowerCase() === me ? x.accW : (x.black || '').toLowerCase() === me ? x.accB : null) : null;
-      return '<div class="it" data-id="' + esc(x.id) + '"><span class="res ' + r + '">' + (r === 'win' ? 'W' : r === 'loss' ? 'L' : r === 'draw' ? '½' : '•') + '</span><div style="min-width:0;flex:1"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + title + (opp ? '' : ' <span class="muted">' + esc(x.result || '') + '</span>') + '</div><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x.opening || '') + ' · ' + (accMine != null ? 'your accuracy ' + fmtAcc(accMine) : fmtAcc(x.accW) + ' / ' + fmtAcc(x.accB)) + ' · ' + gdate + (x.marks ? ' · ' + x.marks + ' marked' : '') + '</div></div><button class="x" title="Remove" data-del="' + esc(x.id) + '">✕</button></div>';
+      return '<div class="it" data-id="' + esc(x.id) + '"><span class="res ' + r + '">' + (r === 'win' ? 'W' : r === 'loss' ? 'L' : r === 'draw' ? '½' : '•') + '</span><div style="min-width:0;flex:1"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + title + (opp ? '' : ' <span class="muted">' + esc(x.result || '') + '</span>') + '</div><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + gdate + ' · ' + (accMine != null ? 'accuracy ' + fmtAcc(accMine) : fmtAcc(x.accW) + ' / ' + fmtAcc(x.accB)) + (x.opening ? ' · ' + esc(x.opening) : '') + (x.marks ? ' · ' + x.marks + ' marked' : '') + '</div></div><button class="x" title="Remove" data-del="' + esc(x.id) + '">✕</button></div>';
     }).join('');
+  }
+  function openReview(id) {
+    var it = Saved.get(id);
+    var open = function (x) { try { loadText(x.pgn, { id: id, evals: x.evals, cmp: x.cmp, cc: x.cc, single: true }); } catch (err) { showErr(err.message); } };
+    if (it && it.pgn) { open(it); return Promise.resolve(); }
+    return Cloud.read(PP() + '/reviewdata/' + id).then(function (x) { if (x && x.pgn) open(x); else showErr('Could not load this review.'); });
+  }
+  function deleteReview(id) {
+    Saved.del(id);
+    if (Cloud.list) Cloud.list = Cloud.list.filter(function (x) { return x.id !== id; });
+    Cloud.del(PP() + '/reviews/' + id); Cloud.del(PP() + '/reviewdata/' + id);
+    renderRecent();
+  }
+  function bindRecent(el) {
     el.querySelectorAll('.it').forEach(function (d) {
       d.onclick = function (e) {
         var del = e.target.dataset.del;
-        if (del) {
-          store('gr.recent', (store('gr.recent') || []).filter(function (x) { return x.id !== del; }));
-          if (Cloud.list) Cloud.list = Cloud.list.filter(function (x) { return x.id !== del; });
-          Cloud.del(PP() + '/reviews/' + del); Cloud.del(PP() + '/reviewdata/' + del);
-          renderRecent(); return;
-        }
-        var id = d.dataset.id;
-        var it = (store('gr.recent') || []).filter(function (x) { return x.id === id; })[0];
-        var open = function (x) { try { loadText(x.pgn, { id: id, evals: x.evals, cmp: x.cmp, cc: x.cc, single: true }); } catch (err) { showErr(err.message); } };
-        if (it && it.pgn) return open(it);
+        // the first tap on the cross asks, the second one deletes
+        if (del) { if (e.target.dataset.sure) deleteReview(del); else { e.target.dataset.sure = 1; e.target.textContent = 'Delete?'; e.target.style.color = '#ff8a7a'; } return; }
         d.style.opacity = .5;
-        Cloud.read(PP() + '/reviewdata/' + id).then(function (x) { d.style.opacity = ''; if (x && x.pgn) open(x); else showErr('Could not load this review.'); });
+        openReview(d.dataset.id).then(function () { d.style.opacity = ''; });
       };
     });
   }
@@ -2868,7 +2951,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function collectPuzzles() {
     var me = myName().toLowerCase();
     var games = allRecent().filter(function (x) { return me && ((x.white || '').toLowerCase() === me || (x.black || '').toLowerCase() === me); }).slice(0, 30);
-    var local = {}; (store('gr.recent') || []).forEach(function (x) { local[x.id] = x; });
+    var local = {}; Saved.list.forEach(function (x) { local[x.id] = x; });
     return Promise.all(games.map(function (x) {
       if (local[x.id] && local[x.id].evals) return Promise.resolve({ id: x.id, d: local[x.id] });
       return Cloud.read(PP() + '/reviewdata/' + x.id).then(function (d) { return d ? { id: x.id, d: d } : null; });
@@ -2956,7 +3039,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   /* ---------------- Latest games, straight from chess.com ---------------- */
   var Games = {
-    MAX: 25, MONTHS: 12, by: {},
+    MAX: 25, MONTHS: 12, by: {}, view: 'new', shownN: 50,
     cur: function () { return myName() ? this.by[pkey(myName())] : null; },
     accuracy: function (key) {
       for (var p in this.by) { var x = (this.by[p].list || []).filter(function (y) { return y.acc && gameKey(y.h) === key; })[0]; if (x) return x.acc; }
@@ -3066,16 +3149,31 @@ if (typeof module !== 'undefined') module.exports = Review;
           (rv ? '<span class="small" style="color:var(--accent);font-weight:700;white-space:nowrap" title="Reviewed">✓ ' + (acc != null ? fmtAcc(acc) : '') + '</span>' : '') + '</div>';
       }).join('') + '</div>';
     el.dataset.u = me;
-    el.innerHTML = '<div class="row"><b style="flex:1">Your games</b>' + (g.at ? '<span class="small muted">' + new Date(g.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</span>' : '') +
+    var mine = allRecent(), tabs = '<div class="seg" style="flex:1"><button data-v="new" class="' + (Games.view !== 'saved' ? 'act' : '') + '" style="flex:1">Latest</button><button data-v="saved" class="' + (Games.view === 'saved' ? 'act' : '') + '" style="flex:1">Reviewed (' + mine.length + ')</button></div>';
+    var bindTabs = function () { el.querySelectorAll('.seg button').forEach(function (b) { b.onclick = function () { Games.view = b.dataset.v; Games.shownN = 50; Games.msg = ''; el.dataset.u = ''; renderGames(); }; }); };
+    if (Games.view === 'saved') {
+      el.innerHTML = '<div class="row">' + tabs + '</div>' + (mine.length ? '<div class="gmlist recent">' + recentRows(mine.slice(0, Games.shownN)) + (mine.length > Games.shownN ? '<button class="btn small" id="gmMore" style="width:100%">Show more</button>' : '') + '</div>' : '<div class="small muted" style="margin-top:8px">No reviews yet. Games you review are saved here.</div>') +
+        '<div class="row" style="margin-top:8px"><button class="btn small" id="bkSave"' + (Saved.list.length ? '' : ' disabled') + '>Save a backup</button><label class="btn small">Load a backup<input type="file" id="bkLoad" accept=".json,application/json" class="hidden"></label><span class="small muted" id="bkMsg">' + esc(Games.msg || '') + '</span></div>';
+      if (top) el.querySelector('.gmlist') && (el.querySelector('.gmlist').scrollTop = top);
+      bindTabs(); bindRecent(el);
+      if ($('gmMore')) $('gmMore').onclick = function () { Games.shownN += 50; renderGames(); };
+      $('bkSave').onclick = function () { Saved.backup(); };
+      $('bkLoad').onchange = function () {
+        var fl = $('bkLoad').files[0]; if (!fl) return;
+        fl.text().then(function (t) { var n = Saved.restore(t); updateSaved(); renderRecent(); return n + ' review' + (n === 1 ? '' : 's') + ' added.'; }).catch(function (e) { return e instanceof SyntaxError ? 'This is not a backup from Game Review.' : e.message; }).then(function (m) { Games.msg = m; if ($('bkMsg')) $('bkMsg').textContent = m; });
+      };
+      return;
+    }
+    el.innerHTML = '<div class="row">' + tabs + (g.at ? '<span class="small muted">' + new Date(g.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</span>' : '') +
       '<button class="btn small" id="gmRefresh" title="Get the latest games from chess.com" aria-label="Refresh"' + (g.loading ? ' disabled' : '') + '>' + (g.loading ? '…' : '↻') + '</button></div>' + note + body;
-    if (top) el.querySelector('.gmlist').scrollTop = top;
+    if (top && el.querySelector('.gmlist')) el.querySelector('.gmlist').scrollTop = top;
+    bindTabs();
     $('gmRefresh').onclick = function () { Games.load(u, true); };
     el.querySelectorAll('.it').forEach(function (d) {
       d.onclick = function () {
         var x = g.list[+d.dataset.i], rv = done[gameKey(x.h)];
         $('impMsg').classList.add('hidden');
-        var saved = rv && document.querySelector('#recent .it[data-id="' + rv.id + '"]');
-        if (saved) { saved.click(); return; }
+        if (rv) { openReview(rv.id); return; }
         try { loadText(x.pgn, { single: true }); } catch (err) { showErr(err.message); switchTab('import'); }
       };
       d.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); d.click(); } };
@@ -3228,7 +3326,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     renderRecent();
     renderAll();
     Engine.start();
-    bookReady.then(function () { setTimeout(updateSaved, 0); });
+    Promise.all([bookReady, Saved.open()]).then(function () { setTimeout(updateSaved, 0); });
   }
   init();
 })();
