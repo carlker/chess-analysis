@@ -1190,7 +1190,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (acc == null) return null;
     if (!(elo > 0)) return estRating(acc);
     var normal = Math.max(62, Math.min(85, 66.6 + (elo - 400) * 0.0095));
-    var d = Math.tanh((acc - normal) / 9.6), step = d > 0 ? 800 * Math.sqrt(Math.min(1, elo / 950)) : Math.min(800, elo * 0.8);
+    var off = acc - normal;
+    // Downwards the scale is gentler: a bad game costs at most 60 % of the rating.
+    var d = Math.tanh(off / (off > 0 ? 9.6 : 14)), step = d > 0 ? 800 * Math.sqrt(Math.min(1, elo / 950)) : elo * 0.6;
     return Math.max(100, Math.round((elo + d * step) / 50) * 50);
   }
   function estRating(acc) {
@@ -1939,7 +1941,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     return 'GRCMP2 ' + JSON.stringify(data);
   }
   // Reviews saved before the accuracy was fitted to chess.com get their numbers recalculated once.
-  var ACC_VERSION = 2;
+  var ACC_VERSION = 3;
   function updateSaved() {
     var list = store('gr.recent') || [], changed = false;
     list.forEach(function (x) {
