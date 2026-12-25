@@ -767,7 +767,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     blunder: { label: 'Blunder', color: '#fa412d', icon: '??', nag: '??' }
   };
   // thresholds in win-chance points lost (0-100 scale); tuned against chess.com reviews
-  var CFG = { excellent: 2, good: 5, inaccuracy: 10, mistake: 25, greatGap: 9, missSlack: 6, missMin: 5, winning: 70, ratingScale: true, kScale: 1.5, accBlend: 0.2, bookMinShare: 0.02 };
+  var CFG = { excellent: 2, good: 5, inaccuracy: 10, mistake: 25, greatGap: 9, missSlack: 6, missMin: 5, winning: 70, ratingScale: true, kScale: 1.5, bookMinShare: 0.02 };
   var ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 
   var OPENINGS = [
@@ -1085,7 +1085,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       if (before.pl && before.pl.uci === mv.uci && !after.terminal) wa = (wa + wpK(before.pl, c, K)) / 2;
       var loss = Math.max(0, wb - wa);
       info.wpBefore = wb; info.wpAfter = wa; info.loss = loss;
-      info.acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
+      var ab = accWin(before, c), aa = accWin(after, c);
+      info.acc = Math.max(0, Math.min(100, 103.17 * Math.exp(-ACC.curve * Math.max(0, ab - aa)) - 3.17));
+      info.decided = (ab < 10 && aa < 10) || (ab > 90 && aa > 90);
       var best = before.lines && before.lines[0], second = before.lines && before.lines[1];
       info.bestUci = best ? best.uci : null; info.bestSan = best ? best.san : null;
       var isBest = !!best && best.uci === mv.uci;
@@ -1123,7 +1125,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         var posB = pos[i - 1], posA = pos[i];
         var trulyBest = best && best.uci === mv.uci;
         var secondW = second ? wpK(second, c, K) : null;
-        var notWinningAnyway = secondW != null ? secondW < 90 : (wb < 90 || trulyBest);
+        var notWinningAnyway = secondW != null ? secondW < 90 : wb < 90;
         if (wa >= 45 && notWinningAnyway && (trulyBest || loss < CFG.excellent) && isSacrifice(posB, mv, posA, after, second, elo >= 1800 ? 3 : 2)) cls = 'brilliant';
         else if (second && cls === 'best') {
           var bestW = wpK(best, c, K), gap = bestW - secondW;
@@ -1164,26 +1166,29 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   }
 
   function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; }
-  function harmonic(a) { return a.length ? a.length / a.reduce(function (x, y) { return x + 1 / Math.max(y, 1); }, 0) : 0; }
-  function gameAccuracy(accs, weights) {
-    if (!accs.length) return null;
-    var wm = mean(accs);
-    if (weights && weights.length === accs.length) {
-      var sw = weights.reduce(function (a, b) { return a + b; }, 0);
-      if (sw > 0) wm = accs.reduce(function (a, x, i) { return a + x * weights[i]; }, 0) / sw;
-    }
-    return (1 - CFG.accBlend) * wm + CFG.accBlend * harmonic(accs);
+  // Accuracy, fitted to chess.com's own accuracy for 144 games (288 players, rated about 300-1100). It lands
+  // 4.5 points from theirs on average. curve: how fast a move's score falls with the win chance lost.
+  // decided: weight of moves made when the game was already won or lost. scale and shift: map the mean to chess.com's range.
+  var ACC = { k: 0.003, curve: 0.065, decided: 0.7, scale: 1.75, shift: -75.5 };
+  function accWin(e, c) {
+    var cp = e.mate != null ? (e.mate > 0 || (e.mate === 0 && e.wp > 50) ? 1000 : -1000) : e.cp, w = winPct(cp, ACC.k);
+    return c === 'w' ? w : 100 - w;
   }
-  function volatilityWeights(cl) {
-    var wps = [];
-    cl.moves.forEach(function (m) { if (m.wpBefore != null) wps.push(m.color === 'w' ? m.wpBefore : 100 - m.wpBefore); else wps.push(wps.length ? wps[wps.length - 1] : 50); });
-    var n = wps.length, win = Math.max(2, Math.min(8, Math.floor(n / 10))), out = [];
-    for (var i = 0; i < n; i++) {
-      var a = Math.max(0, Math.min(i - Math.floor(win / 2), n - win)), seg = wps.slice(a, a + win);
-      var mu = mean(seg), sd = Math.sqrt(mean(seg.map(function (x) { return (x - mu) * (x - mu); })));
-      out.push(Math.max(0.5, Math.min(12, sd)));
-    }
-    return out;
+  function gameAccuracy(ms) {
+    if (!ms.length) return null;
+    var sw = 0, sum = 0;
+    ms.forEach(function (m) { var w = m.decided ? ACC.decided : 1; sw += w; sum += w * m.acc; });
+    var avg = sum / sw;
+    return avg > 99.9 ? 100 : Math.max(5, Math.min(100, ACC.scale * avg + ACC.shift));
+  }
+  // Game rating: the player's own rating, moved up or down by how the accuracy compares with what is normal at that level.
+  // An average game gives the own rating. The size of the step follows the one game where chess.com's rating is known.
+  function gameRating(acc, elo) {
+    if (acc == null) return null;
+    if (!(elo > 0)) return estRating(acc);
+    var normal = Math.max(62, Math.min(85, 66.6 + (elo - 400) * 0.0095));
+    var d = Math.tanh((acc - normal) / 9.6), step = d > 0 ? 800 * Math.sqrt(Math.min(1, elo / 950)) : Math.min(800, elo * 0.8);
+    return Math.max(100, Math.round((elo + d * step) / 50) * 50);
   }
   function estRating(acc) {
     if (acc == null) return null;
@@ -1201,19 +1206,16 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   function summarize(game, cl) {
     var res = { w: null, b: null };
     ['w', 'b'].forEach(function (c) {
-      var vw = volatilityWeights(cl);
       var mine = cl.moves.filter(function (m) { return m.color === c && m.cls; });
-      var myW = mine.map(function (m) { return vw[m.ply - 1]; });
       var counts = {}; ORDER.concat(['forced']).forEach(function (k) { counts[k] = 0; });
       mine.forEach(function (m) { counts[m.cls]++; });
-      var accs = mine.map(function (m) { return m.acc; });
-      var acc = gameAccuracy(accs, myW);
+      var acc = gameAccuracy(mine), elo = parseInt(c === 'w' ? game.headers.WhiteElo : game.headers.BlackElo, 10);
       var phases = {};
       ['opening', 'middlegame', 'endgame'].forEach(function (ph) {
-        var a = mine.filter(function (m) { return m.phase === ph; }).map(function (m) { return m.acc; });
+        var a = mine.filter(function (m) { return m.phase === ph; });
         phases[ph] = a.length ? gameAccuracy(a) : null;
       });
-      res[c] = { counts: counts, accuracy: acc, rating: estRating(acc), phases: phases, moves: mine };
+      res[c] = { counts: counts, accuracy: acc, rating: gameRating(acc, elo), phases: phases, moves: mine };
     });
     res.keyMoments = cl.moves.filter(function (m) { return ['brilliant', 'great', 'blunder', 'mistake', 'miss'].indexOf(m.cls) >= 0; });
     // turning point: biggest swing
@@ -1582,6 +1584,9 @@ if (typeof module !== 'undefined') module.exports = Review;
     S.flipped = S.persp === 'b';
     buildMoveList();
     S.cmp = (opts && opts.cmp) || {}; S.cc = (opts && opts.cc) || {}; S.cmpOn = false;
+    // chess.com sends its own accuracy for games that have been reviewed there
+    var theirs = Games.accuracy(gameKey(g.headers));
+    if (theirs) { S.cc.accW = S.cc.accW || theirs.white; S.cc.accB = S.cc.accB || theirs.black; }
     if (opts && opts.evals) { S.evals = opts.evals; bookReady.then(function () { if (S.game === g) finishAnalysis(false); }); }
     else if (g.moves.length) { if (Engine.ready) analyzeGame(); }
     else { S.mode = 'game'; requestLive(); }
@@ -1895,13 +1900,24 @@ if (typeof module !== 'undefined') module.exports = Review;
     };
     return 'GRCMP2 ' + JSON.stringify(data);
   }
+  // Reviews saved before the accuracy was fitted to chess.com get their numbers recalculated once.
+  var ACC_VERSION = 2;
+  function updateSaved() {
+    var list = store('gr.recent') || [], changed = false;
+    list.forEach(function (x) {
+      if (x.accV === ACC_VERSION || !x.pgn || !x.evals) return;
+      try { var g = C.parsePGN(x.pgn), sum = R.summarize(g, R.classify(g, x.evals)); x.accW = sum.w.accuracy; x.accB = sum.b.accuracy; x.ratW = sum.w.rating; x.ratB = sum.b.rating; } catch (e) { }
+      x.accV = ACC_VERSION; changed = true;
+    });
+    if (changed) { store('gr.recent', list); renderRecent(); renderGames(); }
+  }
   function saveRecent() {
     var g = S.game, list = store('gr.recent') || [];
     var id = S.savedId || ('g' + Date.now());
     S.savedId = id;
     var meta = reviewMeta(g), data = { pgn: pgnOf(g), evals: compactEvals(S.evals), cmp: S.cmp, cc: S.cc };
     list = list.filter(function (x) { return x.id !== id; });
-    list.unshift(Object.assign({ id: id, player: myName() }, meta, data));
+    list.unshift(Object.assign({ id: id, player: myName(), accV: ACC_VERSION }, meta, data));
     // Keep as many reviews as fit: when the browser's storage is full, drop the oldest first.
     list = list.slice(0, 60);
     while (list.length) {
@@ -2552,6 +2568,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     });
     el.innerHTML = svg + '</svg>';
   }
+  function theirAcc(a) { return a ? '<div class="small" style="opacity:.75">chess.com: ' + esc(fmtAcc(+a)) + '</div>' : ''; }
   function renderReview() {
     var el = $('p-review');
     if (!S.game) { el.innerHTML = '<div class="card"><b>No game loaded</b><p class="muted">Paste a PGN in the Import tab, or try the sample game.</p><button class="btn primary" id="rvImport">Import a game</button></div>'; $('rvImport').onclick = function () { switchTab('import'); }; return; }
@@ -2566,7 +2583,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       return;
     }
     var w = S.sum.w, b = S.sum.b;
-    html += '<div class="acc"><div class="box w"><div class="lab">Accuracy</div><div class="big">' + fmtAcc(w.accuracy) + '</div></div><div class="box b"><div class="lab">Accuracy</div><div class="big">' + fmtAcc(b.accuracy) + '</div></div></div>';
+    html += '<div class="acc"><div class="box w"><div class="lab">Accuracy</div><div class="big">' + fmtAcc(w.accuracy) + '</div>' + theirAcc(S.cc.accW) + '</div><div class="box b"><div class="lab">Accuracy</div><div class="big">' + fmtAcc(b.accuracy) + '</div>' + theirAcc(S.cc.accB) + '</div></div>';
     html += '<div class="acc" style="margin-top:8px"><div class="box w" style="padding:6px"><div class="lab">Est. game rating</div><b>' + (w.rating || '–') + '</b></div><div class="box b" style="padding:6px"><div class="lab">Est. game rating</div><b>' + (b.rating || '–') + '</b></div></div>';
     html += '<div class="graph" id="graph2" style="margin-top:10px;margin-bottom:0" title="Tap to jump to a move"></div>';
     html += '<div class="row" style="margin:14px 0 4px"><button class="btn primary" id="rvStart" style="flex:1">▶ Start Review</button><button class="btn" id="rvCopy">Copy annotated PGN</button></div>';
@@ -2867,6 +2884,10 @@ if (typeof module !== 'undefined') module.exports = Review;
   var Games = {
     MAX: 25, MONTHS: 12, by: {},
     cur: function () { return myName() ? this.by[pkey(myName())] : null; },
+    accuracy: function (key) {
+      for (var p in this.by) { var x = (this.by[p].list || []).filter(function (y) { return y.acc && gameKey(y.h) === key; })[0]; if (x) return x.acc; }
+      return null;
+    },
     shown: function () { var g = this.cur(); return !!(g && g.list && g.list.length); },
     get: function (url, text) {
       // no-store: never answer with a copy the browser has saved
@@ -2928,9 +2949,9 @@ if (typeof module !== 'undefined') module.exports = Review;
       }).then(function (out) {
         // Never lose a game that an earlier answer already had.
         var have = {}; out.forEach(function (x) { have[gameKey(hdrs(x.pgn))] = 1; });
-        (g.list || []).forEach(function (x) { if (!have[gameKey(x.h)]) out.push({ pgn: x.pgn, end_time: x.end, time_class: x.tclass }); });
+        (g.list || []).forEach(function (x) { if (!have[gameKey(x.h)]) out.push({ pgn: x.pgn, end_time: x.end, time_class: x.tclass, accuracies: x.acc }); });
         out.sort(function (a, b) { return (b.end_time || 0) - (a.end_time || 0); });
-        g.list = out.slice(0, self.MAX).map(function (x) { return { pgn: x.pgn, h: hdrs(x.pgn), end: x.end_time || 0, tclass: x.time_class || '' }; });
+        g.list = out.slice(0, self.MAX).map(function (x) { return { pgn: x.pgn, h: hdrs(x.pgn), end: x.end_time || 0, tclass: x.time_class || '', acc: x.accuracies || null }; });
         g.at = Date.now();
         Stats.player(name);
         if (!had || self.newest(g) > before) g.tries = null;
@@ -3140,6 +3161,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     renderAll();
     Engine.start();
     Stats.visit();
+    bookReady.then(function () { setTimeout(updateSaved, 0); });
   }
   init();
 })();
