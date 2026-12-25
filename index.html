@@ -81,6 +81,9 @@ input[type=text],select{background:#1c1b19;color:var(--text);border:1px solid va
 .coach .ttl{font-weight:700;font-size:15px}
 .coach .ev{margin-left:auto;font-weight:700;background:#1c1b19;border-radius:4px;padding:2px 7px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .coach p{margin:4px 0 0}
+.cbtn{margin-top:10px;gap:6px}.cbtn .btn{flex:1 1 auto;min-height:42px;padding:6px 8px;font-size:13px}.cbtn #cRetry{flex:0 0 42px}
+.cside{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:6px}#cVoice{padding:4px 8px}
+@media (max-width:919px){.cbtn{position:sticky;bottom:0;background:var(--panel2);padding:6px 0;z-index:3}}
 .coach .vline .ci{width:15px;height:15px;font-size:8px;margin-right:2px}
 .ci{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;font-weight:800;font-size:10px;vertical-align:middle;flex:none;letter-spacing:-.5px}
 .ci svg{width:62%;height:62%}
@@ -1264,20 +1267,20 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   function forkInfo(posBefore, uci) {
     var m = C.uciToMove(posBefore, uci); if (!m) return null;
     var after = posBefore.after(m), c = posBefore.turn, opp = c === 'w' ? 'b' : 'w', sq = m.to;
-    var me = after.board[sq], myV = C.VAL[me.toLowerCase()] || 0, targets = [];
+    var me = after.board[sq], myV = C.VAL[me.toLowerCase()] || 0, targets = [], sqs = [];
     for (var t = 0; t < 64; t++) {
       var p = after.board[t]; if (!p || C.colorOf(p) !== opp) continue;
       var tt = p.toLowerCase(), v = tt === 'k' ? 100 : C.VAL[tt];
       if (v < 3) continue;
       if (after.attackers(t, c).indexOf(sq) < 0) continue;
       var defended = after.attackers(t, opp).length > 0;
-      if (tt === 'k' || v > myV || !defended) targets.push(tt);
+      if (tt === 'k' || v > myV || !defended) { targets.push(tt); sqs.push(t); }
     }
     if (targets.length < 2) return null;
     // the forking piece must not simply be taken for free
     var hangsMe = after.attackers(sq, opp).length > 0 && (after.attackers(sq, c).length === 0);
     if (hangsMe && targets.indexOf('k') < 0) return null;
-    return { san: posBefore.san(m), piece: C.NAMES[me.toLowerCase()], targets: targets.map(function (x) { return C.NAMES[x]; }) };
+    return { san: posBefore.san(m), piece: C.NAMES[me.toLowerCase()], targets: targets.map(function (x) { return C.NAMES[x]; }), sq: sq, sqs: sqs };
   }
   function listWords(a) { return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   // What a move does on the board, in a few words (for the coach).
@@ -1310,9 +1313,42 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (a < 300) return side + ' is clearly better.';
     return side + ' is winning.';
   }
+  // Short demonstrations for the coach's buttons: moves to play out on the board, with arrows that show the point.
+  // from: the ply the line starts at. arrows[i]: arrows once i moves have been played.
+  function demos(game, evals, info) {
+    var out = {}, r = info.reasons || {}, after = evals[info.ply], before = evals[info.ply - 1];
+    var reply = after && after.lines && after.lines[0], best = before && before.lines && before.lines[0], bad = ['inaccuracy', 'mistake', 'miss', 'blunder'].indexOf(info.cls) >= 0;
+    function mv(u) { return [C.sqIdx(u.slice(0, 2)), C.sqIdx(u.slice(2, 4))]; }
+    function forkArrows(f) { return f.sqs.map(function (q) { return [f.sq, q]; }); }
+    if (reply && bad) {
+      var ofk = forkInfo(game.positions[info.ply], reply.uci);
+      if (r.allowsMate) out.why = { label: 'Show checkmate', pv: reply.pv.slice(0, 2 * r.allowsMate - 1), text: reply.san + (r.allowsMate > 1 ? ' leads to mate in ' + r.allowsMate + '.' : ' is checkmate.'), arrows: [[mv(reply.uci)]] };
+      else if (r.hangs) out.why = { label: 'Show lost piece', pv: reply.pv.slice(0, 1), text: reply.san + ' takes your ' + r.hangs.piece + '.', arrows: [[mv(reply.uci)], []] };
+      else if (ofk) out.why = { label: 'Show fork', pv: reply.pv.slice(0, 1), text: ofk.san + ' attacks your ' + listWords(ofk.targets) + ' at the same time.', arrows: [[mv(reply.uci)], forkArrows(ofk)] };
+      else out.why = { label: 'Show why', pv: reply.pv.slice(0, 4), text: 'This is how the opponent can answer.', arrows: [[mv(reply.uci)]] };
+      out.why.from = info.ply; out.why.color = '#e0533d';
+    }
+    if (best && !info.isBest && ['book', 'forced'].indexOf(info.cls) < 0) {
+      var bfk = forkInfo(game.positions[info.ply - 1], best.uci);
+      if (r.missedMate) out.best = { label: 'Show missed mate', pv: best.pv.slice(0, 2 * r.missedMate - 1), text: best.san + (r.missedMate > 1 ? ' starts a mate in ' + r.missedMate + '.' : ' is checkmate.'), arrows: [[mv(best.uci)]] };
+      else if (r.missedWin) out.best = { label: 'Show ' + best.san, pv: best.pv.slice(0, 3), text: best.san + ' wins ' + article(r.missedWin.piece) + ' ' + r.missedWin.piece + '.', arrows: [[mv(best.uci)]] };
+      else if (bfk) out.best = { label: 'Show missed fork', pv: best.pv.slice(0, 1), text: bfk.san + ' attacks the ' + listWords(bfk.targets) + ' at the same time.', arrows: [[mv(best.uci)], forkArrows(bfk)] };
+      else out.best = { label: 'Show ' + best.san, pv: best.pv.slice(0, 4), text: best.san + ' was the strongest move. This is how the game could go on.', arrows: [[mv(best.uci)]] };
+      out.best.from = info.ply - 1; out.best.color = '#81b64c';
+    }
+    return out;
+  }
+  // The moves the coach stops at: the last opening move, then everything special, good or bad.
+  function keyPlies(cl) {
+    var out = cl.moves.filter(function (m) { return ['brilliant', 'great', 'mistake', 'miss', 'blunder'].indexOf(m.cls) >= 0; }).map(function (m) { return m.ply; });
+    if (!out.length) out = cl.moves.filter(function (m) { return m.cls === 'inaccuracy'; }).map(function (m) { return m.ply; });
+    var bk = cl.moves.filter(function (m) { return m.cls === 'book'; }).pop();
+    if (bk) out.unshift(bk.ply);
+    return out;
+  }
   function explain(game, evals, info) {
-    if (!info || !info.cls) return { title: info ? info.san : '', lines: [] };
-    var k = info.cls, L = [], c = info.color, san = info.san;
+    if (!info || !info.cls) return { title: info ? info.san : '', lines: [], extra: [] };
+    var k = info.cls, L = [], X = [], c = info.color, san = info.san;
     var titles = {
       brilliant: san + ' is brilliant', great: san + ' is a great move', best: san + ' is best', excellent: san + ' is excellent', good: san + ' is good',
       book: san + ' is a book move', forced: san + ' is forced', inaccuracy: san + ' is an inaccuracy', mistake: san + ' is a mistake', miss: san + ' is a miss', blunder: san + ' is a blunder'
@@ -1322,6 +1358,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     var does = describeMove(game, info.ply);
     var good = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced'].indexOf(k) >= 0;
     if (after && after.terminal === 'checkmate') L.push('Checkmate! Game over.');
+    // a concrete reason says more than the general words
+    var why = info.reasons.allowsMate || info.reasons.hangs || (after && after.lines && after.lines[0]);
     switch (k) {
       case 'brilliant': L.push('A sacrifice that works! You give up material, but the engine confirms this is the strongest move.'); break;
       case 'great': L.push('A critical move: it is the only one that keeps your position on track' + (second ? ' — the next best option, ' + second.san + ', would give ' + fmtEval(second) + ' instead of ' + fmtEval(after) + '.' : '.')); break;
@@ -1335,10 +1373,10 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       case 'good': L.push('A solid move, but ' + info.bestSan + ' was stronger.'); break;
       case 'book': L.push('A known opening move' + (game._book && game._book.name ? ' in the ' + game._book.name : '') + '.'); break;
       case 'forced': L.push('The only legal move in the position.'); break;
-      case 'inaccuracy': L.push('Not the most precise — you let some of your advantage slip.'); break;
-      case 'mistake': L.push('This gives your opponent a real chance.'); break;
-      case 'miss': L.push('Your opponent made a mistake and you could have taken advantage — this move lets the chance slip.'); break;
-      case 'blunder': L.push('A serious error that changes the evaluation dramatically.'); break;
+      case 'inaccuracy': if (!why) L.push('Not the most precise — you let some of your advantage slip.'); break;
+      case 'mistake': if (!why) L.push('This gives your opponent a real chance.'); break;
+      case 'miss': L.push('Your opponent made a mistake, but you let the chance slip.'); break;
+      case 'blunder': if (!why) L.push('A serious error that changes the evaluation dramatically.'); break;
     }
     if (good && does.length && !(after && after.terminal)) L.push(does.join(' '));
     var r = info.reasons;
@@ -1363,9 +1401,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       }
       L.push(bfk ? 'You missed a fork: ' + bfk.san + ' would attack the ' + listWords(bfk.targets) + '.' : 'Best was ' + info.bestSan + (bestWhy ? ' —' + bestWhy + '.' : '.'));
     }
-    if (!good && after && !after.terminal) L.push(evalWords(after));
-    if (info.time != null) L.push('Time spent: ' + fmtTime(info.time) + (info.clock != null ? ' · ' + fmtTime(info.clock) + ' left' : '') + '.');
-    return { title: titles[k], lines: L };
+    if (!good && after && !after.terminal) X.push(evalWords(after));
+    if (info.time != null) X.push('Time spent: ' + fmtTime(info.time) + (info.clock != null ? ' · ' + fmtTime(info.clock) + ' left' : '') + '.');
+    return { title: titles[k], lines: L, extra: X };
   }
 
   function annotatedPGN(game, evals, cl) {
@@ -1394,7 +1432,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     return out + lines.join('\n') + '\n';
   }
 
-  return { CLASSES: CLASSES, ORDER: ORDER, winPct: winPct, wpFor: wpFor, fmtEval: fmtEval, fmtTime: fmtTime, normalize: normalize, terminalEval: terminalEval, classify: classify, summarize: summarize, tipsFor: tipsFor, explain: explain, evalWords: evalWords, describeMove: describeMove, annotatedPGN: annotatedPGN, bookInfo: bookInfo, bookInfoGame: bookInfoGame, setBook: setBook, setPolyglot: setPolyglot, polyKey: polyKey, polyMoves: polyMoves, CFG: CFG, estRating: estRating, moveLabel: moveLabel };
+  return { CLASSES: CLASSES, ORDER: ORDER, winPct: winPct, wpFor: wpFor, fmtEval: fmtEval, fmtTime: fmtTime, normalize: normalize, terminalEval: terminalEval, classify: classify, summarize: summarize, tipsFor: tipsFor, explain: explain, demos: demos, keyPlies: keyPlies, evalWords: evalWords, describeMove: describeMove, annotatedPGN: annotatedPGN, bookInfo: bookInfo, bookInfoGame: bookInfoGame, setBook: setBook, setPolyglot: setPolyglot, polyKey: polyKey, polyMoves: polyMoves, CFG: CFG, estRating: estRating, moveLabel: moveLabel };
 })();
 if (typeof module !== 'undefined') module.exports = Review;
 </script>
@@ -1566,7 +1604,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       if (parts.length > 1 && !(opts && opts.single)) { showPicker(parts); return; }
       g = C.parsePGN(parts[0]);
     }
-    S.token++;
+    S.token++; hush();
     if (S.analyzing) { Engine.stopAll(); S.analyzing = false; Engine.onNewWorker = null; }
     Engine.stopLive();
     S.game = g; S.evals = []; S.cl = null; S.sum = null; S.mode = 'game'; S.explore = null; S.retry = null; S.selected = null;
@@ -1977,7 +2015,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     if (j > 1) evals[n - 2] = ex.moves[j - 2].grade ? ex.moves[j - 2].grade.before : exploreEval(ex, j - 2);
     evals[n - 1] = before; evals[n] = after;
     var cl = R.classify(vg, evals); vg._book = cl.book;
-    return { info: cl.moves[n - 1], before: before, text: function () { return R.explain(vg, evals, cl.moves[n - 1]); } };
+    return { info: cl.moves[n - 1], before: before, text: function () { return tellPlayer(cl.moves[n - 1].color, R.explain(vg, evals, cl.moves[n - 1])); } };
   }
   function gradeMove(ex, j) {
     var m = ex.moves[j - 1], p0 = ex.positions[j - 1], p1 = ex.positions[j], inst = gradeEngine(), before, after;
@@ -2011,7 +2049,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   // One move at a time, the one on the board first.
   function gradeVariation() {
     var ex = S.mode === 'explore' && S.explore;
-    if (grading || !ex || !S.game || !Engine.ready || S.analyzing) return;
+    if (grading || !ex || ex.demo || !S.game || !Engine.ready || S.analyzing) return;
     var j = ex.idx > 0 && !ex.moves[ex.idx - 1].grade ? ex.idx : ex.moves.findIndex(function (m) { return !m.grade; }) + 1;
     if (!j) return;
     if (gradeEngine() === Engine.main) Engine.stopLive();
@@ -2109,7 +2147,9 @@ if (typeof module !== 'undefined') module.exports = Review;
       var rb = S.evals[S.retry.ply - 1].lines[0];
       html += arrowSVG(C.sqIdx(rb.uci.slice(0, 2)), C.sqIdx(rb.uci.slice(2, 4)), '#81b64c');
     }
-    if (S.showBest && S.mode !== 'retry') {
+    var demo = S.mode === 'explore' && S.explore && S.explore.demo;
+    if (demo) (demo.arrows[S.explore.idx] || []).forEach(function (a) { html += arrowSVG(a[0], a[1], demo.color); });
+    if (S.showBest && S.mode !== 'retry' && !demo) {
       ev = curEval();
       var l = ev && ev.lines && ev.lines[0];
       if (l) html += arrowSVG(C.sqIdx(l.uci.slice(0, 2)), C.sqIdx(l.uci.slice(2, 4)), '#4f8fd9');
@@ -2193,7 +2233,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       S.mode = 'explore';
       S.explore = { base: S.ply, positions: [pos], moves: [], idx: 0 };
     }
-    var ex = S.explore;
+    var ex = S.explore; ex.demo = null;
     if (ex.idx < ex.moves.length && ex.moves[ex.idx].uci === m.uci) { ex.idx++; afterNav(); return; }
     ex.moves = ex.moves.slice(0, ex.idx); ex.positions = ex.positions.slice(0, ex.idx + 1);
     ex.moves.push(mkMove(ex.positions[ex.idx], m));
@@ -2445,10 +2485,68 @@ if (typeof module !== 'undefined') module.exports = Review;
       requestLive();
     });
   }
+  // The coach plays out a line on the board, one move at a time.
+  var DEMO_MS = 1000;
+  // The review texts speak to the player who made the move. For the opponent's moves, "you" becomes "they".
+  function toPlayer(color, t) {
+    var me = myName().toLowerCase(), h = S.game.headers, w = (h.White || '').toLowerCase(), b = (h.Black || '').toLowerCase();
+    if (!me || (color === 'w' ? b : w) !== me) return t;
+    var cap = function (m, x) { return /^[A-Z]/.test(m) ? x.charAt(0).toUpperCase() + x.slice(1) : x; };
+    return t.replace(/\b(your opponent|the opponent|your|you)\b/gi, function (m) { var k = m.toLowerCase(); return cap(m, k === 'your' ? 'their' : k === 'you' ? 'they' : 'you'); });
+  }
+  function tellPlayer(color, ex) {
+    var f = function (t) { return toPlayer(color, t); };
+    return { title: ex.title, lines: ex.lines.map(f), extra: (ex.extra || []).map(f) };
+  }
+  function playDemo(d) {
+    var base = S.game.positions[d.from], p = base, ex = { base: d.from, positions: [base], moves: [], idx: 0, demo: d, back: S.ply };
+    d.pv.forEach(function (u) { var m = C.uciToMove(p, u); if (!m) return; ex.moves.push(mkMove(p, m)); p = p.after(m); ex.positions.push(p); });
+    S.mode = 'explore'; S.explore = ex;
+    speak(d.text);
+    afterNav();
+    (function next(i) {
+      setTimeout(function () {
+        if (S.mode !== 'explore' || S.explore !== ex || !ex.demo || ex.idx !== i || i >= ex.moves.length) return;
+        step(1); soundFor(ex.moves[i]); next(i + 1);
+      }, DEMO_MS);
+    })(0);
+  }
+
+  /* ---------------- The coach's voice ---------------- */
+  var canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window, spoken = '';
+  function sayMoves(t) {
+    var N = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
+    return t.replace(/O-O-O/g, 'castles queenside').replace(/O-O/g, 'castles')
+      .replace(/\b([KQRBN])?([a-h]?[1-8]?)(x)?([a-h][1-8])(=([QRBN]))?([+#])?/g, function (all, pc, dis, x, sq, pr, pp, ch) {
+        return (pc ? N[pc] + ' ' : '') + (dis ? dis.toUpperCase() + ' ' : '') + (x ? 'takes ' : pc ? 'to ' : '') + sq.toUpperCase().split('').join(' ') + (pp ? ' and becomes a ' + N[pp] : '') + (ch === '#' ? ', checkmate' : ch ? ', check' : '');
+      });
+  }
+  function speak(t) {
+    if (!canSpeak || store('gr.voice') !== true) return;
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(sayMoves(t)); u.lang = 'en-US';
+    speechSynthesis.speak(u);
+  }
+  // Reads each move once when it comes up, not again each time the card is redrawn.
+  function speakOnce(key, t) { if (key === spoken) return; spoken = key; speak(t); }
+  function hush() { if (canSpeak) speechSynthesis.cancel(); }
+  function voiceButton() { return canSpeak ? '<button class="btn small" id="cVoice" aria-pressed="' + (store('gr.voice') === true) + '" title="' + (store('gr.voice') === true ? 'Turn the voice off' : 'Read the review aloud') + '">' + (store('gr.voice') === true ? '🔊' : '🔇') + '</button>' : ''; }
+
+  /* ---------------- From key move to key move ---------------- */
+  function nextKey() { return S.cl ? R.keyPlies(S.cl).filter(function (p) { return p > S.ply; })[0] || 0 : 0; }
+  function goKey(ply) {
+    if (S.mode === 'retry') exitRetry();
+    switchTab('moves');
+    var m = S.game.moves[ply - 1]; S.anim = { from: m.from, to: m.to };
+    go(ply); soundFor(m);
+    // On a phone, bring the whole board up so the coach fits below it.
+    if (window.innerWidth < 920) { var top = $('pTop').getBoundingClientRect().top; if (Math.abs(top) > 12) window.scrollBy({ top: top - 4, behavior: 'smooth' }); }
+  }
+
   function playLine(l) {
     var pos = curPos();
     if (S.mode === 'game') { S.mode = 'explore'; S.explore = { base: S.ply, positions: [pos], moves: [], idx: 0 }; }
-    var ex = S.explore;
+    var ex = S.explore; ex.demo = null;
     ex.moves = ex.moves.slice(0, ex.idx); ex.positions = ex.positions.slice(0, ex.idx + 1);
     var p = pos;
     l.pv.slice(0, 10).forEach(function (u) { var m = C.uciToMove(p, u); if (!m) return; ex.moves.push(mkMove(p, m)); p = p.after(m); ex.positions.push(p); });
@@ -2472,6 +2570,15 @@ if (typeof module !== 'undefined') module.exports = Review;
       if (S.puzzle && $('cExit')) $('cExit').textContent = R0.solved ? 'Review this game' : 'Stop training';
       return;
     }
+    if (S.mode === 'explore' && S.explore && S.explore.demo) {
+      var dx = S.explore, dm = dx.demo, seq = '';
+      dx.moves.forEach(function (m, j) { var pos = dx.positions[j]; if (m.color === 'w') seq += pos.full + '. '; else if (j === 0) seq += pos.full + '... '; seq += (j === dx.idx - 1 ? '<b>' + esc(m.san) + '</b>' : esc(m.san)) + ' '; });
+      el.innerHTML = '<div class="coach"><span class="ci" style="background:' + dm.color + '">▶</span><div style="flex:1;min-width:0"><div class="ttl">' + esc(dm.text) + '</div><p class="small muted">' + seq + '</p></div></div>' +
+        '<div class="row cbtn"><button class="btn primary" id="cBack">← Back to the game</button><button class="btn" id="cReplay">↻ Play again</button></div>';
+      $('cBack').onclick = function () { hush(); go(dx.back); };
+      $('cReplay').onclick = function () { S.ply = dx.back; playDemo(dm); };
+      return;
+    }
     if (S.mode === 'explore' && S.explore) {
       var ex = S.explore, ev = S.live, cur = exploreMove(), gi = curInfo(), ge = gi && gi.cls ? cur.grade.text() : null;
       var line = '';
@@ -2482,7 +2589,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       });
       var better = ge && !gi.isBest && gi.bestSan && ['book', 'forced'].indexOf(gi.cls) < 0;
       html = '<div class="coach">' + (ge ? iconHTML(gi.cls) : '<span class="ci" style="background:#4f8fd9">⟲</span>') + '<div style="flex:1;min-width:0"><div class="ttl"' + (ge ? ' style="color:' + CL[gi.cls].color + '">' + esc(ge.title) : '>Exploring a variation') + '</div>' +
-        (ge ? ge.lines.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') : cur && !cur.grade ? '<p class="muted">' + (S.analyzing ? 'The move is graded when the game analysis is done.' : 'Checking ' + esc(cur.san) + '…') + '</p>' : '') +
+        (ge ? ge.lines.concat(ge.extra).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') : cur && !cur.grade ? '<p class="muted">' + (S.analyzing ? 'The move is graded when the game analysis is done.' : 'Checking ' + esc(cur.san) + '…') + '</p>' : '') +
         '<p class="small vline">' + (line ? (ge ? '<span class="muted">Variation:</span> ' : '') + line : '<span class="muted">Make a move on the board.</span>') + '</p>' +
         '<div class="row" style="margin-top:8px">' + (better ? '<button class="btn small" id="cBetter">Show ' + esc(gi.bestSan) + '</button>' : '') + '<button class="btn small" id="cBack">← Back to game (move ' + Math.max(1, Math.ceil(ex.base / 2)) + ')</button></div></div><span class="ev">' + (ev ? R.fmtEval(ev) : '…') + '</span></div>';
       el.innerHTML = html;
@@ -2492,12 +2599,17 @@ if (typeof module !== 'undefined') module.exports = Review;
     }
     var info2 = infoAt(S.ply), e = S.evals[S.ply];
     if (S.ply === 0) {
-      html = '<div class="coach"><span class="ci" style="background:#749bbf">♞</span><div><div class="ttl">' + (S.cl && S.cl.book.name ? esc(S.cl.book.name) : 'Starting position') + '</div><p class="muted">' + (S.analyzing ? 'Analysis is running — you can already step through the moves.' : S.cl ? 'Press ▶ or use the arrow keys to walk through the game. Click any move in the list, or the graph, to jump.' : 'Make a move on the board to explore.') + '</p></div>' + (e ? '<span class="ev">' + R.fmtEval(e) + '</span>' : '') + '</div>';
+      html = '<div class="coach"><span class="ci" style="background:#749bbf">♞</span><div><div class="ttl">' + (S.cl && S.cl.book.name ? esc(S.cl.book.name) : 'Starting position') + '</div><p class="muted">' + (S.analyzing ? 'Analysis is running — you can already step through the moves.' : S.cl ? 'I will take you through the moves that decided the game. Use ▶ under the board to see every move.' : 'Make a move on the board to explore.') + '</p></div>' + (e ? '<span class="ev">' + R.fmtEval(e) + '</span>' : '') + '</div>' + (S.cl && S.sum && nextKey() ? '<div class="row cbtn"><button class="btn primary" id="cNext">Next ▶</button>' + voiceButton() + '</div>' : '');
     } else if (info2 && info2.cls) {
-      var ex2 = R.explain(S.game, S.evals, info2);
-      html = '<div class="coach">' + iconHTML(info2.cls) + '<div style="flex:1;min-width:0"><div class="ttl" style="color:' + CL[info2.cls].color + '">' + esc(ex2.title) + '</div>' + ex2.lines.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div><span class="ev">' + R.fmtEval(e) + '</span></div>';
+      var ex2 = tellPlayer(info2.color, R.explain(S.game, S.evals, info2));
+      var keys = S.sum ? R.keyPlies(S.cl) : [], at = keys.indexOf(S.ply), dem = R.demos(S.game, S.evals, info2);
+      [dem.why, dem.best].forEach(function (d) { if (d) d.text = toPlayer(info2.color, d.text); });
+      html = '<div class="coach">' + iconHTML(info2.cls) + '<div style="flex:1;min-width:0"><div class="ttl" style="color:' + CL[info2.cls].color + '">' + esc(ex2.title) + '</div>' + ex2.lines.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') +
+        (ex2.extra.length || at >= 0 ? '<p class="small muted">' + esc((at >= 0 ? ['Key move ' + (at + 1) + ' of ' + keys.length + '.'] : []).concat(ex2.extra).join(' ')) + '</p>' : '') + '</div><div class="cside"><span class="ev">' + R.fmtEval(e) + '</span>' + voiceButton() + '</div></div>';
       var canRetry = ['inaccuracy', 'mistake', 'blunder', 'miss'].indexOf(info2.cls) >= 0;
-      html += '<div class="row" style="margin-top:10px">' + (canRetry ? '<button class="btn small primary" id="cRetry">↻ Retry</button>' : '') + (!info2.isBest && info2.bestSan && ['book', 'forced'].indexOf(info2.cls) < 0 ? '<button class="btn small" id="cShowBest">Show ' + esc(info2.bestSan) + '</button>' : '') + (canRetry && S.evals[S.ply] && S.evals[S.ply].lines && S.evals[S.ply].lines[0] ? '<button class="btn small" id="cFollow">Show follow-up</button>' : '') + '<button class="btn small" id="cNext">Next ▶</button></div>';
+      html += '<div class="row cbtn">' + (dem.why ? '<button class="btn" id="cWhy">' + esc(dem.why.label) + '</button>' : '') + (dem.best ? '<button class="btn" id="cShowBest">' + esc(dem.best.label) + '</button>' : '') + (canRetry ? '<button class="btn" id="cRetry" title="Retry" aria-label="Retry this move">↻</button>' : '') +
+        '<button class="btn primary" id="cNext">' + (S.sum && !nextKey() ? 'Finish' : 'Next ▶') + '</button></div>';
+      if (S.sum) speakOnce(S.token + ':' + S.ply, ex2.title + '. ' + ex2.lines.join(' '));
       if (S.cmpOn) {
         var mark = S.cmp[S.ply];
         html += '<div class="cmp"><div class="small muted">chess.com shows a different icon? Tap it' + (mark ? ' · <b>marked: ' + CL[mark].label + '</b>' : ' (leave empty if it matches)') + '</div><div class="cmpRow">' +
@@ -2517,17 +2629,13 @@ if (typeof module !== 'undefined') module.exports = Review;
         saveCmp(); renderCoach(); buildMoveList(); markMoveList();
       };
     });
-    if ($('cNext')) $('cNext').onclick = function () { step(1); };
-    if ($('cFollow')) $('cFollow').onclick = function () {
-      var ev = S.evals[S.ply], base = S.game.positions[S.ply];
-      S.mode = 'explore'; S.explore = { base: S.ply, positions: [base], moves: [], idx: 0 };
-      playLine(ev.lines[0]);
+    if ($('cNext')) $('cNext').onclick = function () {
+      var k = nextKey();
+      if (k) goKey(k); else if (S.sum) { hush(); switchTab('review'); } else step(1);
     };
-    if ($('cShowBest')) $('cShowBest').onclick = function () {
-      var before = S.evals[S.ply - 1], base = S.game.positions[S.ply - 1];
-      S.mode = 'explore'; S.explore = { base: S.ply - 1, positions: [base], moves: [], idx: 0 };
-      playLine(before.lines[0]);
-    };
+    if ($('cVoice')) $('cVoice').onclick = function () { var on = store('gr.voice') !== true; store('gr.voice', on); hush(); spoken = ''; renderCoach(); };
+    if ($('cWhy')) $('cWhy').onclick = function () { playDemo(dem.why); };
+    if ($('cShowBest')) $('cShowBest').onclick = function () { playDemo(dem.best); };
   }
   function buildMoveList() {
     var el = $('mlist'); if (!el) return;
@@ -2632,7 +2740,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     html += '<ul class="tips">' + R.tipsFor(S.persp, g, S.cl, S.sum).map(function (t) { return '<li class="' + t.kind + '"' + (t.ply ? ' data-ply="' + t.ply + '"' : '') + '>' + esc(t.text) + '</li>'; }).join('') + '</ul>';
     html += '<div class="muted small" style="margin-top:12px">Analyzed with ' + esc(Engine.name) + ' (' + (PRESETS[S.depth] || 'custom') + '). <a href="#" id="rvDeeper">Re-analyze</a> with the speed chosen in Import.</div>';
     el.innerHTML = html;
-    $('rvStart').onclick = function () { switchTab('moves'); go(1); };
+    $('rvStart').onclick = function () { S.ply = 0; var k = nextKey(); if (k) goKey(k); else { switchTab('moves'); go(1); } };
     drawGraph($('graph2'));
     el.querySelectorAll('.tchart rect').forEach(function (r) { r.style.cursor = 'pointer'; r.onclick = function () { switchTab('moves'); go(+r.getAttribute('data-ply')); }; });
     $('graph2').onclick = function (e) {
@@ -3100,9 +3208,8 @@ if (typeof module !== 'undefined') module.exports = Review;
     $('bRetry').onclick = function () { startRetry(S.ply); };
     $('bNextErr').onclick = function () {
       if (!S.cl) return;
-      var bad = S.cl.moves.filter(function (m) { return ['brilliant', 'great', 'inaccuracy', 'mistake', 'blunder', 'miss'].indexOf(m.cls) >= 0 && m.ply > S.ply; });
-      switchTab('moves');
-      go(bad.length ? bad[0].ply : (S.cl.moves.filter(function (m) { return ['brilliant', 'great', 'inaccuracy', 'mistake', 'blunder', 'miss'].indexOf(m.cls) >= 0; })[0] || { ply: S.ply }).ply);
+      var k = nextKey() || R.keyPlies(S.cl)[0];
+      if (k) goKey(k);
     };
     $('graph').addEventListener('click', function (e) {
       if (!S.game) return;
