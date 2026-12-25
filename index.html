@@ -159,8 +159,8 @@ header.top h1{white-space:nowrap}
 .uchip+.pill{margin-left:6px}
 .avatar{width:36px;height:36px;border-radius:8px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
 a.btn{text-decoration:none;color:var(--text);display:inline-block}
-.recent .it .res,.pk .res,#games .res{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-weight:800;font-size:12px;background:#3a3733;color:#ccc;flex:none}
-.res.win{background:#5d8a2e;color:#fff}.res.loss{background:#a33b2d;color:#fff}.res.draw{background:#6b6864;color:#fff}
+.recent .it .res,.pk .res,.gmlist .res{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-weight:800;font-size:12px;background:#3a3733;color:#ccc;flex:none}
+.it .res.win{background:#5d8a2e;color:#fff}.it .res.loss{background:#a33b2d;color:#fff}.it .res.draw{background:#6b6864;color:#fff}
 .gmlist{max-height:min(420px,55vh);overflow:auto;margin-top:8px}
 .gmlist .it:last-child{margin-bottom:0}
 #games .it,#picker .it{display:flex;gap:8px;align-items:center;padding:8px;border-radius:6px;cursor:pointer;background:#1c1b19;margin-bottom:6px}
@@ -215,8 +215,8 @@ a.btn{text-decoration:none;color:var(--text);display:inline-block}
     </div>
     <div class="panel" id="p-train"></div>
     <div class="panel act" id="p-import">
-      <div class="card" id="account"></div>
       <div class="card hidden" id="games"></div>
+      <div class="card" id="account"></div>
       <div class="card hidden" id="picker"></div>
       <div class="card hidden" id="stats"></div>
       <div class="banner hidden" id="impMsg"></div>
