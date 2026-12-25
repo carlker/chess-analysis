@@ -1,14 +1,26 @@
 # Chess Analysis
 
-Reviews chess games in the browser with Stockfish.
+Game Review: reviews chess games in the browser with Stockfish. Everything runs on your own device, and reviews are saved in the browser.
 
-The `review/` folder holds:
+## Run it
 
-- `core.js`: chess rules, notation and PGN parsing
-- `analysis.js`: move classification, accuracy and openings
-- `app.js`: user interface
-- `fallback.js`: simple built-in engine, used when Stockfish cannot load
-- `style.css`: styles
-- `sync_games.py`: fetches new games from the chess.com API
+The page has to be served by a web server, because it loads the engine and the opening data from separate files:
 
-The HTML page that loads these files is not in the repository yet.
+    python3 -m http.server 8000
+
+Then open http://localhost:8000. There is no build step.
+
+## Files
+
+- `index.html`: the whole app (chess rules, review, user interface and storage)
+- `stockfish-19-lite-single.js` and `.wasm`: the engine
+- `openings.json`: named openings
+- `book.json`: opening book of master games
+- `sync_games.py`: fetches new games from the chess.com API as JSON. The page does not use it.
+
+## Third-party parts
+
+- [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), based on [Stockfish](https://github.com/official-stockfish/Stockfish): GPLv3, see `licenses/stockfish-GPLv3.txt`. Source code is at those links.
+- Openings: chess-opening-info (ISC)
+- Opening book: gm2001
+- Pieces: Cburnett (CC BY-SA 3.0), via cm-chessboard
