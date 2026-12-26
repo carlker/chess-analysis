@@ -2,6 +2,8 @@
 
 Game Review: shows your latest chess.com games and reviews them with Stockfish. Everything runs on your own device, and reviews are saved in the browser.
 
+The Train tab has puzzles from your own games: the mistakes in your reviewed games, and every position where you had a mate in one (found with the chess rules alone, so those games need no review).
+
 Live at https://carlker.github.io/chess-analysis/
 
 ## Run it
