@@ -183,6 +183,8 @@ a.btn{text-decoration:none;color:var(--text);display:inline-block}
 .sc{margin-top:10px}.sc summary{cursor:pointer;color:var(--muted)}
 .sclist{padding-left:18px;margin:8px 0}.sclist li{margin-bottom:6px}
 .sclist code{background:#141311;padding:1px 4px;border-radius:4px;word-break:break-all;font-size:11.5px}
+.mating #mlist,.mating #graph,.mating .kbd{display:none}
+.controls button:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
@@ -474,6 +476,11 @@ a.btn{text-decoration:none;color:var(--text);display:inline-block}
       if (t === 'n' || t === 'b') minors++; else other++;
     }
     return other === 0 && minors <= 1;
+  };
+  // every legal move that mates at once
+  Position.prototype.mates = function () {
+    var self = this;
+    return this.moves().filter(function (m) { var a = self.after(m); return a.inCheck() && !a.moves().length; });
   };
   Position.prototype.san = function (m) {
     var s;
@@ -1756,7 +1763,7 @@ if (typeof module !== 'undefined') module.exports = Review;
 
   var S = {
     game: null, evals: [], cl: null, sum: null, ply: 0, flipped: false, mode: 'game',
-    explore: null, retry: null, showBest: false, analyzing: false, progress: 0, depth: 14,
+    explore: null, retry: null, mate: null, showBest: false, analyzing: false, progress: 0, depth: 14,
     persp: 'w', live: null, selected: null, token: 0, savedId: null, pendingPromo: null, cmp: {}, cmpOn: false, cc: {}, bookLoaded: false
   };
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
@@ -1910,7 +1917,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     S.token++; hush();
     if (S.analyzing) { Engine.stopAll(); S.analyzing = false; Engine.onNewWorker = null; }
     Engine.stopLive();
-    S.game = g; S.evals = []; S.cl = null; S.sum = null; S.mode = 'game'; S.explore = null; S.retry = null; S.selected = null;
+    S.game = g; S.evals = []; S.cl = null; S.sum = null; S.mode = 'game'; S.explore = null; S.retry = null; S.mate = null; S.selected = null;
     S.ply = 0; S.savedId = (opts && opts.id) || null;
     hidePicker();
     if (!(opts && opts.puzzle)) S.puzzle = null;
@@ -2343,18 +2350,21 @@ if (typeof module !== 'undefined') module.exports = Review;
 
   /* ---------------- Position helpers ---------------- */
   function curPos() {
+    if (S.mode === 'mate') return S.mate.pos;
     if (S.mode === 'retry' && S.retry) return S.retry.pos;
     if (S.mode === 'explore' && S.explore) return S.explore.positions[S.explore.idx];
     if (S.game) return S.game.positions[S.ply];
     return new C.Position();
   }
   function curLastMove() {
+    if (S.mode === 'mate') return S.mate.last;
     if (S.mode === 'retry' && S.retry) return S.retry.last || null;
     if (S.mode === 'explore' && S.explore) return S.explore.idx > 0 ? S.explore.moves[S.explore.idx - 1] : (S.explore.base > 0 ? S.game.moves[S.explore.base - 1] : null);
     if (S.game && S.ply > 0) return S.game.moves[S.ply - 1];
     return null;
   }
   function curEval() {
+    if (S.mode === 'mate') return null;
     if (S.mode === 'retry' && S.retry) return S.retry.solved ? S.evals[S.retry.ply - 1] : null;
     if (S.mode === 'explore') return S.live || exploreEval(S.explore, S.explore.idx);
     return S.evals[S.ply] || (S.ply === 0 || !S.analyzing ? S.live : null);
@@ -2580,7 +2590,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     }
   }
   function endDrag() { if (drag && drag.ghost) drag.ghost.remove(); drag = null; }
-  function canMove() { return S.mode === 'retry' ? !(S.retry && (S.retry.busy || S.retry.solved)) : true; }
+  function canMove() { return S.mode === 'mate' ? !(S.mate.busy || S.mate.solved) : S.mode === 'retry' ? !(S.retry && (S.retry.busy || S.retry.solved)) : true; }
   function tryMove(list) {
     if (list.length > 1 && list[0].promotion) {
       var pos = curPos(), col = pos.turn;
@@ -2602,6 +2612,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function userMove(m) {
     var pos = curPos();
     if (S.mode === 'retry') return retryMove(m);
+    if (S.mode === 'mate') return mateMove(m);
     if (S.mode === 'game') {
       var gm = S.game && S.game.moves[S.ply];
       if (gm && gm.uci === m.uci) { S.ply++; soundFor(gm); afterNav(); return; }
@@ -2643,6 +2654,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   /* ---------------- Navigation ---------------- */
   function go(ply) {
     if (!S.game) return;
+    if (S.mode === 'mate') exitMates();
     if (S.mode === 'retry') exitRetry();
     if (S.mode === 'explore') { S.mode = 'game'; S.explore = null; }
     S.ply = Math.max(0, Math.min(S.game.moves.length, ply));
@@ -2656,7 +2668,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       if (d === 1 && S.explore.moves[ni - 1]) S.anim = { from: S.explore.moves[ni - 1].from, to: S.explore.moves[ni - 1].to };
       S.explore.idx = ni; afterNav(); return;
     }
-    if (S.mode === 'retry') return;
+    if (S.mode === 'retry' || S.mode === 'mate') return;
     var was = S.ply, nm = S.game && S.game.moves[S.ply];
     if (d === 1 && nm) S.anim = { from: nm.from, to: nm.to };
     go(S.ply + d);
@@ -2677,7 +2689,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   var liveTimer = null;
   function requestLive(graded) {
-    if (!Engine.ready || S.analyzing) { clearTimeout(liveTimer); return; }
+    if (!Engine.ready || S.analyzing || S.mode === 'mate') { clearTimeout(liveTimer); return; }
     gradeVariation();
     // With a single engine thread the grades go first. Otherwise a finished grade doesn't restart the live lines.
     if (gradeEngine() === Engine.main ? grading : graded) { if (!graded) clearTimeout(liveTimer); return; }
@@ -2750,8 +2762,9 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
 
   /* ---------------- Rendering ---------------- */
-  function renderTopPaste() { var tp = $('topPaste'); if (tp) tp.classList.toggle('hidden', !!S.game || !myName() || Games.shown()); placeGames(); }
+  function renderTopPaste() { var tp = $('topPaste'); if (tp) tp.classList.toggle('hidden', !!S.game || S.mode === 'mate' || !myName() || Games.shown()); placeGames(); }
   function renderAll() {
+    document.body.classList.toggle('mating', S.mode === 'mate');
     renderTopPaste();
     renderBoard(); renderPlayers(); renderEvalBar(); renderCoach(); renderLines(); renderGraph(); markMoveList(); renderReview(); renderControls();
   }
@@ -2779,7 +2792,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     return s;
   }
   function renderPlayers() {
-    var g = S.game, pos = curPos(), h = g ? g.headers : {};
+    var g = S.game, pos = curPos(), h = S.mode === 'mate' ? S.mate.p.h : g ? g.headers : {};
     var mw = pos.material('w'), mb = pos.material('b');
     function bar(c) {
       var name = c === 'w' ? (h.White || 'White') : (h.Black || 'Black');
@@ -2795,11 +2808,12 @@ if (typeof module !== 'undefined') module.exports = Review;
     $('pBot').innerHTML = bar(S.flipped ? 'b' : 'w');
   }
   function renderControls() {
-    $('bBest').classList.toggle('on', S.showBest);
+    ['bStart', 'bPrev', 'bNext', 'bEnd', 'bBest'].forEach(function (k) { $(k).disabled = S.mode === 'mate'; });
+    $('bBest').classList.toggle('on', S.showBest && S.mode !== 'mate');
     var info = S.mode === 'game' ? infoAt(S.ply) : null;
     var canRetry = info && ['inaccuracy', 'mistake', 'blunder', 'miss'].indexOf(info.cls) >= 0;
     $('bRetry').disabled = !canRetry;
-    $('bNextErr').disabled = !S.cl;
+    $('bNextErr').disabled = !S.cl || S.mode === 'mate';
   }
   function renderProgress(t0) {
     var el = $('progbox');
@@ -2820,7 +2834,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function renderLines() {
     var el = $('lines'), ev = curEval(), pos = curPos();
-    if (S.mode === 'retry') { el.innerHTML = ''; return; }
+    if (S.mode === 'retry' || S.mode === 'mate') { el.innerHTML = ''; return; }
     var depth = ev && ev.lines && ev.lines[0] ? ev.lines[0].depth : null;
     var html = linesHTML(ev, pos, 3);
     el.innerHTML = html ? '<div class="muted small" style="margin-bottom:4px">Engine lines' + (depth ? ' · depth ' + depth : '') + '</div>' + html : (Engine.ready ? '' : '<div class="muted small">Engine loading…</div>');
@@ -2968,6 +2982,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function renderCoach() {
     var el = $('coach');
     var html = '';
+    if (S.mode === 'mate') { renderMateCoach(el); return; }
     if (!S.game) { el.innerHTML = '<div class="muted">Import a game to start the review.</div>'; return; }
     if (S.mode === 'retry' && S.retry) {
       var R0 = S.retry, info = infoAt(R0.ply);
@@ -3320,8 +3335,9 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function renderTrain() {
     var el = $('p-train'); if (!el) return;
-    if (!myName()) { el.innerHTML = '<div class="card"><b>Train on your own mistakes</b><p class="small muted">Sign in with your chess.com username in the Import tab first. Every game you review then becomes puzzles here: find the move you missed.</p></div>'; return; }
-    el.innerHTML = '<div class="card"><b>Train on your own mistakes</b><p class="small muted">Positions from your reviewed games where you made a mistake, a miss or a blunder. Find the best move.</p><div id="trainInfo" class="small muted">Collecting puzzles…</div></div>';
+    if (!myName()) { el.innerHTML = '<div class="card"><b>Train on your own mistakes</b><p class="small muted">Sign in with your chess.com username in the Import tab first. Every game you review then becomes puzzles here: find the move you missed. You also get every mate in one from your chess.com games.</p></div>'; return; }
+    el.innerHTML = '<div class="card" id="mateCard"></div><div class="card"><b>Train on your own mistakes</b><p class="small muted">Positions from your reviewed games where you made a mistake, a miss or a blunder. Find the best move.</p><div id="trainInfo" class="small muted">Collecting puzzles…</div></div>';
+    renderMates(); Mates.start();
     collectPuzzles().then(function (list) {
       trainCache = list;
       var info = $('trainInfo'); if (!info) return;
@@ -3340,6 +3356,149 @@ if (typeof module !== 'undefined') module.exports = Review;
     var p = S.puzzle.list[i], keep = S.puzzle;
     S.afterFinish = function () { S.puzzle = keep; startRetry(p.ply); };
     try { loadText(p.d.pgn, { id: p.id, evals: p.d.evals, cmp: p.d.cmp, cc: p.d.cc, single: true, puzzle: true }); } catch (e) { S.afterFinish = null; startPuzzle(i + 1); }
+  }
+  /* ---------------- Training: mate in one from your own games ---------------- */
+  // Needs only the rules, not the engine, so games that have not been reviewed count too.
+  var Mates = {
+    MONTHS: 3, by: {},
+    cur: function () { var k = pkey(myName()); return this.by[k] || (this.by[k] = { name: myName(), list: [], seen: {}, fens: {}, games: 0, urls: null, busy: false, err: '' }); },
+    // positions solved at the first try, per player
+    solved: function () { return (store('gr.mates') || {})[pkey(myName())] || {}; },
+    setSolved: function (id) { var all = store('gr.mates') || {}, k = pkey(myName()); (all[k] = all[k] || {})[id] = 1; store('gr.mates', all); },
+    find: function (st, x) {
+      var h = hdrs(x.pgn), key = gameKey(h), me = pkey(st.name);
+      var color = pkey(h.White) === me ? 'w' : pkey(h.Black) === me ? 'b' : '';
+      if (!color || st.seen[key]) return;
+      st.seen[key] = 1;
+      var g; try { g = C.parsePGN(x.pgn); } catch (e) { return; }
+      st.games++;
+      g.positions.forEach(function (pos, ply) {
+        if (pos.turn !== color) return;
+        var ms = pos.mates(); if (!ms.length) return;
+        var id = pos.fen().split(' ').slice(0, 4).join(' '), played = g.moves[ply];
+        if (st.fens[id]) return;
+        st.fens[id] = 1;
+        st.list.push({
+          id: id, key: key, pgn: x.pgn, h: h, ply: ply, pos: pos, color: color, uci: ms.map(function (m) { return m.uci; }), played: played ? played.san : '',
+          hit: !!played && ms.some(function (m) { return m.uci === played.uci; }), label: 'vs ' + ((color === 'w' ? h.Black : h.White) || '?') + ', move ' + pos.full
+        });
+      });
+    },
+    // A few games at a time, so that the page stays responsive.
+    scan: function (st, games) {
+      var self = this, i = 0;
+      return new Promise(function (res) {
+        (function part() {
+          var t = Date.now();
+          while (i < games.length && Date.now() - t < 40) self.find(st, games[i++]);
+          renderMates();
+          if (i < games.length) setTimeout(part, 0); else res();
+        })();
+      });
+    },
+    // Games already on the device first, then the latest months from chess.com.
+    start: function () {
+      var self = this, st = this.cur(), g = Games.cur();
+      if (st.busy) return;
+      st.busy = true;
+      this.scan(st, ((g && g.list) || []).concat(Saved.list.filter(function (x) { return x.pgn; }))).then(function () {
+        st.busy = false;
+        if (st.urls) renderMates(); else self.more(st);
+      });
+    },
+    more: function (st) {
+      var self = this, n = this.MONTHS;
+      if (st.busy) return;
+      st.busy = true; st.err = ''; renderMates();
+      function next() {
+        if (!n-- || !st.urls.length) return null;
+        return Games.get(st.urls[st.urls.length - 1]).then(function (m) {
+          st.urls.pop();
+          return self.scan(st, (m.games || []).filter(function (x) { return x.pgn && (x.rules || 'chess') === 'chess'; }).reverse()).then(next);
+        });
+      }
+      (st.urls ? Promise.resolve() : Games.get('https://api.chess.com/pub/player/' + encodeURIComponent(st.name.toLowerCase()) + '/games/archives').then(function (d) {
+        st.urls = (d.archives || []).filter(function (u) { return String(u).indexOf('https://api.chess.com/') === 0; });
+      })).then(next).catch(function () { st.err = 'Could not get all your games from chess.com. Check your connection and try again.'; }).then(function () { st.busy = false; renderMates(); });
+    }
+  };
+  function mixed(l) { l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
+  function missed(x) { return !!x.played && !x.hit; } // not when the opponent resigned or the time ran out first
+  function renderMates() {
+    var el = $('mateCard'); if (!el || !myName()) return;
+    var st = Mates.cur(), ok = Mates.solved(), l = st.list, left = l.filter(function (x) { return !ok[x.id]; });
+    var cell = function (n, t) { return '<div><div class="big2">' + n + '</div><div class="small muted">' + t + '</div></div>'; };
+    el.innerHTML = '<b>Mate in one</b><p class="small muted">Every position from your own games where you had a mate in one. Mates you missed in the game come first.</p>' +
+      (l.length ? '<div class="sgrid" style="grid-template-columns:repeat(3,1fr)">' + cell(l.length, 'positions') + cell(l.filter(missed).length, 'missed in the game') + cell(l.length - left.length, 'solved at first try') + '</div>' : '') +
+      '<div class="small muted" style="margin-top:8px">' + (st.busy ? 'Looking through your games… ' : '') + st.games + ' game' + (st.games === 1 ? '' : 's') + ' checked.' + (!l.length && !st.busy ? ' No mate in one found yet.' : '') + '</div>' +
+      (st.err ? '<div class="banner err" style="margin:8px 0 0">' + esc(st.err) + '</div>' : '') +
+      '<div class="row" style="margin-top:10px">' + (l.length ? '<button class="btn primary" id="mtStart" style="flex:1">' + (left.length ? 'Start' : 'Practise them all again') + '</button>' : '') +
+      (!st.busy && (st.err || !st.urls || st.urls.length) ? '<button class="btn" id="mtMore">' + (st.err ? 'Try again' : 'Check older games') + '</button>' : '') + '</div>';
+    if ($('mtStart')) $('mtStart').onclick = function () {
+      var pool = left.length ? left : l;
+      startMate(mixed(pool.filter(missed)).concat(mixed(pool.filter(function (x) { return !missed(x); }))), 0, 0);
+    };
+    if ($('mtMore')) $('mtMore').onclick = function () { Mates.more(st); };
+  }
+  function startMate(list, i, right) {
+    if (i >= list.length) { stopMates(); toast(right + ' of ' + list.length + ' solved at first try'); return; }
+    var p = list[i];
+    Engine.stopLive(); hush();
+    S.mode = 'mate'; S.explore = null; S.retry = null; S.puzzle = null; S.afterFinish = null; S.batch = null; S.selected = null;
+    S.mate = { list: list, i: i, right: right, p: p, pos: p.pos, last: null, tries: 0, solved: false, busy: false, state: 'ask', msg: (p.color === 'w' ? 'White' : 'Black') + ' to move. Find the mate in one.' };
+    S.flipped = p.color === 'b';
+    switchTab('moves');
+    renderAll();
+    if (!i && window.innerWidth < 920) window.scrollTo(0, 0);
+  }
+  function exitMates() { S.mode = 'game'; S.mate = null; S.selected = null; S.flipped = S.persp === 'b'; }
+  function stopMates() { exitMates(); switchTab('train'); renderAll(); requestLive(); if (window.innerWidth < 920) $('t-train').scrollIntoView(); }
+  // Why a move is not mate, with a reply that shows it.
+  function notMate(san, after) {
+    var replies = after.moves(), who = after.turn === 'w' ? 'White' : 'Black';
+    if (!after.inCheck()) return san + (replies.length ? ' is not check.' : ' is stalemate, so the game would be a draw.');
+    return san + ' is check, but ' + who + ' can answer ' + after.san(replies[0]) + '.';
+  }
+  function mateDone(first) {
+    var M = S.mate, p = M.p, others = p.uci.filter(function (u) { return u !== M.last.uci; }).map(function (u) { return p.pos.san(C.uciToMove(p.pos, u)); });
+    M.solved = true; M.state = 'ok';
+    M.msg = first + (others.length ? ' ' + others.join(', ') + (others.length > 1 ? ' also mate.' : ' also mates.') : '') +
+      (p.hit ? ' You found the mate in the game too.' : p.played ? ' In the game you played ' + p.played + '.' : ' The game ended before you played it.');
+  }
+  function playMate(m) { var M = S.mate; M.last = mkMove(M.p.pos, m); M.pos = M.p.pos.after(m); soundFor(M.last); }
+  function mateMove(m) {
+    var M = S.mate;
+    playMate(m); M.tries++;
+    if (M.p.uci.indexOf(m.uci) >= 0) {
+      if (M.tries === 1) { M.right++; Mates.setSolved(M.p.id); }
+      mateDone('Correct! ' + M.last.san + ' is mate.');
+    } else {
+      M.state = 'bad'; M.busy = true; M.msg = notMate(M.last.san, M.pos) + ' Try again!';
+      setTimeout(function () { M.busy = false; if (S.mate === M) { M.pos = M.p.pos; M.last = null; renderBoard(); renderPlayers(); } }, 1400);
+    }
+    renderAll();
+  }
+  function revealMate() {
+    var M = S.mate; if (M.busy) return;
+    playMate(C.uciToMove(M.p.pos, M.p.uci[0]));
+    mateDone('The mate was ' + M.last.san + '.');
+    renderAll();
+  }
+  function openMateGame(p) {
+    var rv = allRecent().filter(function (x) { return x.key === p.key; })[0];
+    exitMates();
+    (rv ? openReview(rv.id) : Promise.resolve(loadText(p.pgn, { single: true }))).then(function () {
+      if (S.game && gameKey(S.game.headers) === p.key) { switchTab('moves'); go(p.ply); }
+    });
+  }
+  function renderMateCoach(el) {
+    var M = S.mate, last = M.i + 1 >= M.list.length;
+    el.innerHTML = '<div class="coach"><span class="ci" style="background:' + (M.state === 'ok' ? '#81b64c' : M.state === 'bad' ? '#fa412d' : '#749bbf') + '">' + (M.state === 'ok' ? '✔' : M.state === 'bad' ? '✕' : '?') + '</span><div style="flex:1"><div class="ttl">Mate in one · ' + (M.i + 1) + ' of ' + M.list.length + '</div><p>' + esc(M.msg) + '</p><p class="small muted">' + esc(M.p.label) + '</p>' +
+      '<div class="row" style="margin-top:10px">' + (M.solved ? '<button class="btn small primary" id="mtNext">' + (last ? 'Finish' : 'Next ▶') + '</button><button class="btn small" id="mtGame">Review this game</button>' : '<button class="btn small" id="mtShow">Show solution</button>') + '<button class="btn small" id="mtStop">Stop training</button></div></div></div>';
+    if ($('mtNext')) $('mtNext').onclick = function () { startMate(M.list, M.i + 1, M.right); };
+    if ($('mtGame')) $('mtGame').onclick = function () { openMateGame(M.p); };
+    if ($('mtShow')) $('mtShow').onclick = revealMate;
+    $('mtStop').onclick = stopMates;
   }
   /* ---------------- Account & getting games ---------------- */
   function monthUrl(u, back) {
@@ -3472,7 +3631,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   // On a narrow screen the list sits above the board until a game is open, otherwise in the Import tab.
   function placeGames() {
     var el = $('games'); if (!el) return;
-    if (window.innerWidth < 920 && !S.game) { if (el.parentNode !== $('gamesTop')) $('gamesTop').appendChild(el); }
+    if (window.innerWidth < 920 && !S.game && S.mode !== 'mate') { if (el.parentNode !== $('gamesTop')) $('gamesTop').appendChild(el); }
     else if (el.parentNode !== $('p-import')) $('p-import').insertBefore(el, $('account'));
   }
   function renderGames() {
@@ -3660,6 +3819,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     };
     document.addEventListener('keydown', function (e) {
       if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (S.mode === 'mate' && e.key !== 'f') { if (e.key === 'Escape') stopMates(); return; }
       if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
       else if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
       else if (e.key === 'Home') go(0);
