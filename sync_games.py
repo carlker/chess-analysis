@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch new chess.com games for the Game Review app.
+"""Fetch new chess.com games for the Game Analysis app.
 Usage: python3 sync_games.py '{"player-one": 0, "player-two": 1798000000}'
 (username key -> end_time of the newest game already stored, 0 = none)
 Prints JSON: {"games": [{"path": ..., "data": {...}}], "state": {key: {"lastEnd": n, "checked": ms}}}
