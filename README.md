@@ -1,8 +1,8 @@
 # Chess Analysis
 
-Game Review: shows your latest chess.com games and reviews them with Stockfish. Everything runs on your own device, and reviews are saved in the browser.
+Game Analysis: shows your latest chess.com games and reviews them with Stockfish. Everything runs on your own device, and reviews are saved in the browser.
 
-The Train tab has rated puzzles, puzzles by category and Puzzle Rush, and puzzles from your own games: the mistakes in your reviewed games, and every position where you had a mate in one (found with the chess rules alone, so those games need no review).
+The Train tab has rated puzzles, puzzles by category and Puzzle Thrill, and puzzles from your own games: the mistakes in your reviewed games, and every position where you had a mate in one (found with the chess rules alone, so those games need no review).
 
 Live at https://carlker.github.io/chess-analysis/
 
