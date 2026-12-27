@@ -79,10 +79,8 @@ input[type=text],select{background:#1c1b19;color:var(--text);border:1px solid va
 .coach{display:flex;gap:10px;align-items:flex-start}
 .coach .ci{flex:none;width:30px;height:30px;font-size:14px}
 .coach .ttl{font-weight:800;font-size:18px;line-height:1.3}.coach .ttl .mv{font-size:13px;font-weight:500;color:var(--muted);margin-left:4px}
-.coach{position:relative}.coach .ttl{padding-right:40px}.coach p{margin:6px 0 0;font-size:16px}.coach.told .ttl{min-height:30px;padding-top:3px}.coach.told>div>p,.coach.told .talk{margin-left:-40px}.talk p{font-size:15px}.coach p.small{font-size:12.5px}
+.coach{position:relative}.coach .ttl{padding-right:40px}.coach p{margin:6px 0 0;font-size:15.5px;line-height:1.4}.coach.told .ttl{min-height:30px;padding-top:3px}.coach.told>div>p{margin-left:-40px}.coach p.small{font-size:12.5px}
 .cbtn{margin-top:10px;gap:6px}.cbtn .btn{flex:1 1 auto;min-height:42px;padding:6px 8px;font-size:13px}.cbtn #cNext{flex-basis:100%;order:-1;min-height:48px;font-size:17px}.coach+.cbtn .btn:not(.primary){background:#46423e}
-.talk ol{list-style:none;margin:4px 0 8px;padding:0}.talk li{border-left:3px solid #6b6864;padding:2px 0 2px 9px;margin:0 0 7px}.talk li.me{border-color:var(--accent)}
-.talk h4{margin:10px 0 2px;font-size:13.5px}.talk p{margin:0 0 6px}.talk .btn{margin-bottom:4px}
 .bestHere{display:flex;align-items:center;gap:8px;margin:6px 0;padding:6px 8px;background:#1c1b19;border-radius:6px}.bestHere .ci{width:18px;height:18px;font-size:10px}.bestHere .btn{margin-left:auto;flex:none;white-space:nowrap}
 .coach #cVoice{position:absolute;top:0;right:0;padding:4px 8px;background:none;opacity:.7}
 .coach .vline .ci{width:15px;height:15px;font-size:8px;margin-right:2px}
@@ -1328,32 +1326,6 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     else if (h.value >= 3 && h.value > before.hanging(opp).value && !after.isCheckmate()) out.push('Attacks the ' + C.NAMES[after.board[h.sq].toLowerCase()] + ' on ' + C.sqName(h.sq) + '.');
     return out;
   }
-  // Short demonstrations for the coach's buttons: moves to play out on the board, with arrows that show the point.
-  // from: the ply the line starts at. arrows[i]: arrows once i moves have been played.
-  function demos(game, evals, info) {
-    var out = {}, r = info.reasons || {}, after = evals[info.ply], before = evals[info.ply - 1];
-    var reply = after && after.lines && after.lines[0], best = before && before.lines && before.lines[0], bad = ['inaccuracy', 'mistake', 'miss', 'blunder'].indexOf(info.cls) >= 0;
-    function say(l, reply) { var t = moveWords(game.positions[info.ply - (reply ? 0 : 1)], l.uci); return t.charAt(0).toUpperCase() + t.slice(1); }
-    function mv(u) { return [C.sqIdx(u.slice(0, 2)), C.sqIdx(u.slice(2, 4))]; }
-    function forkArrows(f) { return f.sqs.map(function (q) { return [f.sq, q]; }); }
-    if (reply && bad) {
-      var ofk = forkInfo(game.positions[info.ply], reply.uci);
-      if (r.allowsMate) out.why = { label: 'Show checkmate', pv: reply.pv.slice(0, 2 * r.allowsMate - 1), text: say(reply, 1) + (r.allowsMate > 1 ? ' leads to mate in ' + r.allowsMate + '.' : ' is checkmate.'), arrows: [[mv(reply.uci)]] };
-      else if (r.hangs) out.why = { label: 'Show lost piece', pv: reply.pv.slice(0, 1), text: 'The opponent can take your ' + r.hangs.piece + '.', arrows: [[mv(reply.uci)], []] };
-      else if (ofk) out.why = { label: 'Show fork', pv: reply.pv.slice(0, 1), text: say(reply, 1) + ' attacks your ' + listWords(ofk.targets) + ' at the same time.', arrows: [[mv(reply.uci)], forkArrows(ofk)] };
-      else out.why = { label: 'Show why', pv: reply.pv.slice(0, 4), text: 'This is how the opponent can answer.', arrows: [[mv(reply.uci)]] };
-      out.why.from = info.ply; out.why.color = '#e0533d';
-    }
-    if (best && !info.isBest && ['book', 'forced'].indexOf(info.cls) < 0) {
-      var bfk = forkInfo(game.positions[info.ply - 1], best.uci);
-      if (r.missedMate) out.best = { label: 'Show missed mate', pv: best.pv.slice(0, 2 * r.missedMate - 1), text: say(best) + (r.missedMate > 1 ? ' starts a mate in ' + r.missedMate + '.' : ' is checkmate.'), arrows: [[mv(best.uci)]] };
-      else if (r.missedWin) out.best = { label: 'Show best move', pv: best.pv.slice(0, 3), text: say(best) + ' wins ' + article(r.missedWin.piece) + ' ' + r.missedWin.piece + '.', arrows: [[mv(best.uci)]] };
-      else if (bfk) out.best = { label: 'Show missed fork', pv: best.pv.slice(0, 1), text: say(best) + ' attacks the ' + listWords(bfk.targets) + ' at the same time.', arrows: [[mv(best.uci)], forkArrows(bfk)] };
-      else out.best = { label: 'Show best move', pv: best.pv.slice(0, 4), text: say(best) + ' was the best move. This is how the game could go on.', arrows: [[mv(best.uci)]] };
-      out.best.from = info.ply - 1; out.best.color = '#81b64c';
-    }
-    return out;
-  }
   // The moves the coach stops at: the last opening move, then everything special, good or bad.
   function keyPlies(cl) {
     var out = cl.moves.filter(function (m) { return ['brilliant', 'great', 'mistake', 'miss', 'blunder'].indexOf(m.cls) >= 0; }).map(function (m) { return m.ply; });
@@ -1402,7 +1374,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (hit && prey === name && after.attackers(sq, opp).indexOf(hit.t) >= 0) { if (!threatsOnly) return 'it offers to trade ' + name + 's'; }
     else if (hit) return 'it attacks ' + of(opp) + prey + (threatsOnly || prey === 'queen' || after.attackers(hit.t, opp).length ? '' : ', which nothing protects');
     var pin = safe && lineUps(after, sq).filter(function (l) { return l.pin; })[0];
-    if (pin) return 'it locks ' + of(opp) + pieceName(after.board[pin.front]) + ' in place, in front of the ' + pieceName(after.board[pin.back]);
+    if (pin) return 'it locks ' + of(opp) + pieceName(after.board[pin.front]) + ' in place: ' + (worth(after.board[pin.back]) === 100 ? 'it cannot move, because the king is behind it' : 'if it moves, the ' + pieceName(after.board[pin.back]) + ' behind it can be taken');
     if (threatsOnly) return '';
     for (t = 0; t < 64; t++) {
       if (t === raw.from || t === sq || !pos.board[t] || C.colorOf(pos.board[t]) !== me || worth(pos.board[t]) === 100) continue;
@@ -1422,17 +1394,111 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (name !== 'king' && name !== 'pawn' && reach(after, sq) >= reach(pos, raw.from) + 3) return 'it gives the ' + name + ' more room';
     return '';
   }
+  // ---- What a move leads to in this very position, read from the engine's line. A threat or a trade is neither good nor bad in itself. ----
+  function ofWhom(side, c) { return side === c ? 'your ' : 'the opponent\'s '; }
+  // The pieces a move aims at: threatened, or pinned against something more valuable.
+  function aims(pos, uci) {
+    var raw = C.uciToMove(pos, uci), after = pos.after(raw), me = pos.turn, opp = me === 'w' ? 'b' : 'w', sq = raw.to, out = [], t, n;
+    if (netLossAt(after, sq, me) > 0) return out;
+    for (t = 0; t < 64; t++) {
+      if (!after.board[t] || C.colorOf(after.board[t]) !== opp || worth(after.board[t]) < 3 || worth(after.board[t]) === 100) continue;
+      n = netLossAt(after, t, opp);
+      if (n >= 2 && n > netLossAt(pos, t, opp) && after.attackers(t, me).indexOf(sq) >= 0) out.push({ sq: t, n: n });
+    }
+    out.sort(function (a, b) { return b.n - a.n; });
+    if (!out.length) lineUps(after, sq).filter(function (l) { return l.pin; }).slice(0, 1).forEach(function (l) { out.push({ sq: l.front, pin: l.back }); });
+    return out;
+  }
+  // One move as a clause: "your bishop takes the knight on c6 with check".
+  function clause(pos, uci, c, prev) {
+    var raw = C.uciToMove(pos, uci), after = pos.after(raw), me = pos.turn, opp = me === 'w' ? 'b' : 'w', name = pieceName(raw.piece), to = C.sqName(raw.to);
+    var who = ofWhom(me, c) + name, check = after.inCheck() ? ' with check' : '', a;
+    if (after.isCheckmate()) return who + ' goes to ' + to + ' with checkmate';
+    if (raw.flags.indexOf('k') >= 0 || raw.flags.indexOf('q') >= 0) return ofWhom(me, c) + 'king castles to safety' + check;
+    if (raw.captured) return prev && prev.captured && prev.to === raw.to ? who + ' takes back' + check : who + ' takes the ' + pieceName(raw.captured) + ' on ' + to + check;
+    a = aims(pos, uci)[0];
+    return who + ' goes to ' + to + check + (a && !a.pin ? ' and attacks the ' + pieceName(after.board[a.sq]) : '');
+  }
+  // What side me has won once the line is quiet, or null. A capture in the middle of an exchange is not a win yet.
+  // prev: the move before the line, so that a recapture is not counted as a win. chance: side me's winning chance; a big win does not fit a bad position.
+  function settled(pos, pv, me, prev, chance) { var st = lineStory(pos, pv, me, prev); return st.net >= 1 && !(st.net >= 2 && chance < 50) ? st : null; }
+  // What has changed for the better for side me between two positions, as a sentence. Material comes first.
+  function outcome(from, to, me, c, win) {
+    var opp = me === 'w' ? 'b' : 'w', d = matBal(to, me) - matBal(from, me), a = traits(from, me), b = traits(to, me), x = traits(from, opp), y = traits(to, opp);
+    if (win && d >= 1) return 'That wins ' + pieceList(win.won) + (win.lost.length ? ' for ' + pieceList(win.lost) : '') + '.';
+    if (d >= 1) return '';
+    var their = ofWhom(opp, c);
+    if (y.dbl > x.dbl) return 'That leaves ' + their + 'pawns doubled, one behind the other, so they cannot protect each other.';
+    if (/[kq]/i.test(from.castling) && x.canCastle && !y.canCastle && !y.castled) return 'After that ' + their + 'king can no longer castle and stays in danger.';
+    if (y.iso > x.iso) return 'That leaves ' + their + 'pawns split, so they are harder to protect.';
+    if (y.shield < x.shield && to.nonPawnMaterial() > 26 && y.castled && x.castled) return 'That opens up the pawns in front of ' + their + 'king.';
+    if (to.nonPawnMaterial() <= 30 && b.pass > a.pass) return 'That gives ' + (me === c ? 'you' : 'the opponent') + ' a pawn that no other pawn can stop.';
+    return '';
+  }
+  // The point of the first move of a line: the answer it forces, what comes next, and what it adds up to. '' when the line shows nothing.
+  function followUp(pos, pv, c, prev, chance) {
+    var ms = [], ps = [pos], i, p = pos;
+    for (i = 0; i < pv.length && i < 7; i++) { var m = moveAt(p, pv[i]); if (!m) break; ms.push(m); p = p.after(C.uciToMove(p, pv[i])); ps.push(p); }
+    if (ms.length < 3) return '';
+    var me = pos.turn, opp = me === 'w' ? 'b' : 'w', tgt = aims(pos, pv[0]), hit = tgt.filter(function (x) { return x.sq === ms[1].from && !x.pin; })[0], n = 3, S = [];
+    // go on until no exchange is half finished
+    while (n < ms.length && ms[n].captured && ms[n].to === ms[n - 1].to) n++;
+    var answer = pieceName(ms[1].piece), took = ms[1].captured && ms[1].to === ms[0].to, next = clause(ps[2], ms[2].uci, c, ms[1]);
+    var out = outcome(pos, ps[n], me, c, settled(pos, pv, me, prev, chance)), gain = matBal(ps[n], me) - matBal(pos, me);
+    if (/wins/.test(out) && !took && matBal(ps[1], me) - matBal(pos, me) === gain) return out;
+    if (!out && (!hit || took || ms[1].captured || gain)) return '';
+    if (took) S.push('If ' + ofWhom(opp, c) + answer + ' takes it, ' + next + '.');
+    else if (hit) S.push(ms[1].captured ? cap1(clause(ps[1], ms[1].uci, c, ms[0])) + ', but then ' + next + '.' : 'When it moves, ' + next + '.');
+    else S.push('After ' + moveWords(ps[1], ms[1].uci) + ', ' + next + '.');
+    if (n > 3) S[0] = S[0].replace(/\.$/, ', and ' + clause(ps[3], ms[3].uci, c, ms[2]) + '.');
+    S.push(out || 'That gains time, because the ' + answer + ' had to spend a move on getting away.');
+    return S.join(' ');
+  }
+  function cap1(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
+  // Why an even trade of a bishop for a knight was wrong here. '' when nothing on the board shows it.
+  function tradeReason(p0, info, p1, reply, best, c) {
+    var mv = C.uciToMove(p0, info.uci), re = C.uciToMove(p1, reply.uci), p2 = p1.after(re), opp = c === 'w' ? 'b' : 'w', sq = mv.to, back = pieceName(re.piece);
+    var t = best && aims(p0, best.uci).filter(function (x) { return x.sq === re.from; })[0], count = function (ch, side) { return p2.board.filter(function (q) { return q && q.toLowerCase() === ch && C.colorOf(q) === side; }).length; };
+    if (t) return 'The opponent\'s ' + back + ' takes back and gets away from ' + C.sqName(re.from) + ', where your ' + pieceName(C.uciToMove(p0, best.uci).piece) + ' could have attacked it.';
+    var pin = lineUps(p0, mv.from).filter(function (l) { return l.pin && l.front === sq; })[0];
+    if (pin) return 'Your bishop was holding the knight in place in front of the ' + pieceName(p0.board[pin.back]) + '. After the trade that pressure is gone.';
+    if (back === 'pawn') {
+      var f = re.from & 7, open = true, rook = false;
+      for (var r = 0; r < 8; r++) { var q = p2.board[r * 8 + f]; if (q && q.toLowerCase() === 'p') open = false; if (q && q.toLowerCase() === 'r' && C.colorOf(q) === opp) rook = true; }
+      if (open && rook) return 'When the pawn takes back, the ' + 'abcdefgh'[f] + '-file opens for the opponent\'s rook.';
+      if (middle(re.to) < middle(re.from) && [2, 3, 4, 5].indexOf(re.to & 7) >= 0) return 'When the pawn takes back, it gives the opponent a stronger grip on the centre.';
+    } else if (reach(p2, sq) >= reach(p1, re.from) + 3) return 'When the ' + back + ' takes back, it lands on a better square than it had before.';
+    var centre = 0; for (var i = 0; i < 64; i++) if ((p2.board[i] || '').toLowerCase() === 'p' && (i & 7) > 1 && (i & 7) < 6) centre++;
+    if (count('b', opp) === 2 && count('b', c) < 2 && centre <= 5) return 'The opponent\'s two bishops are both still there, and with few pawns in the centre they have long open lines.';
+    return '';
+  }
+  // The clearest difference between where the played move and the best move lead, without numbers.
+  function gapWords(pa, pb, c) {
+    var opp = c === 'w' ? 'b' : 'w', a = traits(pa, c), b = traits(pb, c), x = traits(pa, opp), y = traits(pb, opp), late = pa.nonPawnMaterial() <= 30;
+    if (a.middle && !b.middle) return 'Your king is left in the middle, where the opponent can open lines against it.';
+    if (a.dbl > b.dbl) return 'You end up with two pawns on the same file, where they cannot protect each other.';
+    if (late && x.pass > y.pass) return 'It gives the opponent a pawn that no other pawn can stop.';
+    if (late && b.pass > a.pass) return 'You could have had a pawn that no other pawn can stop.';
+    if (a.home > b.home) return 'Your knights and bishops get into the game more slowly than they could have.';
+    if (y.home > x.home) return 'It gives the opponent time to bring more pieces into the game.';
+    if (a.iso > b.iso) return 'You end up with a pawn that no other pawn can protect.';
+    if (!pa.inCheck() && !pb.inCheck()) {
+      if (x.mob - y.mob >= 10) return 'The opponent\'s pieces get more squares to go to than after the best move.';
+      if (b.mob - a.mob >= 10) return 'Your pieces get fewer squares to go to than after the best move.';
+    }
+    return '';
+  }
   function byWorth(names) { return listWords(names.slice().sort(function (a, b) { return NAMES_BY_WORTH.indexOf(a) - NAMES_BY_WORTH.indexOf(b); })); }
   var NAMES_BY_WORTH = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'];
-  // took: the move also captured something. full: where the line leads.
-  function lossWords(f, took, full) {
+  // took: the move also captured something. full: where the line leads. start: the opponent's first move in it.
+  function lossWords(f, took, full, start) {
     var what = 'your ' + f.piece + ' on ' + C.sqName(f.sq);
-    return f.kind === 'moved' ? took ? 'You took a ' + took + ', but the opponent could then take your ' + f.piece + '.' : 'You put ' + what + ', where the opponent could take it.' :
-      f.kind === 'later' ? 'It let the opponent win ' + (full.net <= -2 ? pieceList(full.lost) + (full.won.length ? ' for ' + pieceList(full.won) : '') : 'your ' + f.piece) + ' a few moves later.' :
-      f.kind === 'opened' ? 'When the ' + f.mover + ' moved, it opened the way to ' + what + '.' :
-      f.kind === 'guard' ? 'The ' + f.mover + ' was protecting ' + what + '. When it moved, the opponent could win the ' + f.piece + '.' :
-      f.kind === 'ignored' ? 'Your ' + f.piece + ' on ' + C.sqName(f.sq) + ' was under attack, and you did not save it.' :
-      'Your ' + f.piece + ' on ' + C.sqName(f.sq) + ' did not have enough protection.';
+    return f.kind === 'moved' ? took ? 'You took a ' + took + ', but then the opponent could take your ' + f.piece + ', which is worth more.' : 'You put ' + what + ', where ' + (f.by ? 'the ' + f.by : 'the opponent') + ' can take it' + (!f.left ? ' and you cannot take back.' : full && full.won.length ? '. You only get ' + pieceList(full.won) + ' for it.' : '. Even if you take back, you lose more than you get.') :
+      f.kind === 'later' ? 'It let the opponent win ' + (full && full.net <= -2 ? pieceList(full.lost) + (full.won.length ? ' for ' + pieceList(full.won) : '') : 'your ' + f.piece) + ' by force. It starts with ' + start + '.' :
+      f.kind === 'opened' ? 'When the ' + f.mover + ' moved, it opened the line for the ' + f.by + ' to take ' + what + '.' :
+      f.kind === 'guard' ? 'The ' + f.mover + ' was protecting ' + what + '. When it moved, the ' + f.by + ' could take it.' :
+      f.kind === 'ignored' ? 'Your ' + f.piece + ' on ' + C.sqName(f.sq) + ' was already attacked by the ' + f.by + ', and this move does not help it.' :
+      'Your ' + f.piece + ' on ' + C.sqName(f.sq) + ' is attacked by the ' + f.by + ', and it is not protected well enough.';
   }
   // Why a bad move was bad, in one or two short sentences.
   function badReason(game, info, before, after) {
@@ -1445,47 +1511,49 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     var worse = full && bs ? bs.net - full.net : 0;
     if (reply && (r.hangs || full.net <= -2 && worse >= 2)) {
       var f = lossFact(p0, info.uci, p1, reply.pv, c, r.hangs ? null : full.lost);
-      return f ? lossWords(f, pl.captured && pieceName(pl.captured), full) : full.lost.length ? 'It lost ' + pieceList(full.lost) + (full.won.length ? ' for ' + pieceList(full.won) : '') + '.' : 'It lost material.';
+      return f ? lossWords(f, pl.captured && pieceName(pl.captured), full, moveWords(p1, reply.uci)) : full.lost.length ? 'It lost ' + pieceList(full.lost) + (full.won.length ? ' for ' + pieceList(full.won) : '') + '.' : 'It lost material.';
     }
+    var len = reply && best ? Math.min(6, 1 + reply.pv.length, best.pv.length) : 0, gap = len ? gapWords(endOf(p0, [info.uci].concat(reply.pv), len), endOf(p0, best.pv, len), c) : '';
     var fk = reply && forkInfo(p1, reply.uci);
-    if (fk) return 'It let the opponent attack your ' + byWorth(fk.targets) + ' at the same time.';
+    if (fk) return 'The opponent can play ' + moveWords(p1, reply.uci) + ', which attacks your ' + byWorth(fk.targets) + ' at the same time. You can only save one of them.';
     if (r.missedWin) return 'You missed that you could win ' + article(r.missedWin.piece) + ' ' + r.missedWin.piece + '.';
     if (bs && bs.net >= 2 && worse >= 2) return 'You missed a good chance.';
-    if (reply && pl.captured && pl.captured.toLowerCase() === 'n' && pl.piece.toLowerCase() === 'b' && C.uciToMove(p1, reply.uci).to === pl.to) return 'You gave up a bishop for a knight, and a bishop is usually the better piece.';
-    var th = reply && moveReason(p1, reply.uci, c, pl, null, 'threat');
-    if (th) return 'The opponent could play ' + moveWords(p1, reply.uci) + ' and ' + th.replace(/^it (attack|lock)s/, '$1') + '.';
-    // a pawn or a slow move does not explain a big drop
+    if (reply && pl.captured && pl.captured.toLowerCase() === 'n' && pl.piece.toLowerCase() === 'b' && C.uciToMove(p1, reply.uci).to === pl.to) return 'A bishop for a knight is an even trade in itself, but not here. ' + (tradeReason(p0, info, p1, reply, best, c) || (gap ? gap : 'The best move did more.'));
     var small = info.loss < CFG.mistake;
-    if (small && reply && full.net === -1 && worse >= 1 && full.lost.join() === 'p') return 'It lost a pawn.';
-    if (info.cls === 'miss') return 'The opponent had just made a mistake, and you did not use the chance.';
-    if (small && reply && best) {
-      var bm = C.uciToMove(p0, best.uci), len = Math.min(6, 1 + reply.pv.length, best.pv.length), home = c === 'w' ? 0 : 7;
-      if (bm.flags.indexOf('k') >= 0 || bm.flags.indexOf('q') >= 0) return 'It left your king in the middle, where it is easier to attack.';
-      if (/[nb]/i.test(bm.piece) && bm.from >> 3 === home && !pl.captured && !p0.inCheck() && !(/[nb]/i.test(pl.piece) && pl.from >> 3 === home)) return 'It did not help your pieces get into the game.';
-      if (traits(endOf(p0, best.pv, len), c).pass > traits(endOf(p0, [info.uci].concat(reply.pv), len), c).pass) return 'You could have had a pawn with a free way forward.';
-    }
-    if (!small && info.wpAfter < 20) return 'It gave the opponent a winning position.';
-    if (!small && info.wpBefore >= 75) return 'You were winning, and this threw the lead away.';
-    return info.wpAfter < 45 ? 'It gave the opponent the better position.' : info.wpBefore >= 60 ? 'You were ahead, and this let some of the lead go.' : 'It made your position a little weaker.';
+    if (small && reply && full.net === -1 && worse >= 1 && full.lost.join() === 'p') return 'It loses a pawn. ' + (C.uciToMove(p1, reply.uci).captured ? cap1(clause(p1, reply.uci, c, pl)) + '.' : 'It starts with ' + moveWords(p1, reply.uci) + '.');
+    var th = reply && moveReason(p1, reply.uci, c, pl, null, 'threat'), then = th && followUp(p1, reply.pv, c, pl, 100 - info.wpAfter);
+    if (then) return 'The opponent can play ' + moveWords(p1, reply.uci) + '. ' + cap1(th) + '. ' + then;
+    if (small && gap) return gap;
+    var more = reply && followUp(p1, reply.pv, c, pl, 100 - info.wpAfter);
+    if (more) return 'The opponent can play ' + moveWords(p1, reply.uci) + '. ' + more;
+    return (info.cls === 'miss' ? 'The opponent had just made a mistake, and this did not punish it. ' : !small && info.wpAfter < 20 ? 'After this the opponent\'s position is winning. ' : !small && info.wpBefore >= 75 ? 'You were winning, and this threw the lead away. ' : 'Nothing is lost at once, but ' + (info.wpAfter < 50 && reply ? 'after ' + moveWords(p1, reply.uci) + ' the opponent\'s position is easier to play.' : 'it gives away part of your lead.'));
   }
+  // Reasons that say little on their own; what the line leads to says more.
+  var weakWhy = /^it (trades|gives|offers|takes space|brings the)/;
   function explain(game, evals, info) {
     if (!info || !info.cls) return { title: info ? info.san : '', move: '', lines: [] };
     var k = info.cls, L = [], c = info.color, p0 = game.positions[info.ply - 1], pm = game.moves[info.ply - 2];
     var after = evals[info.ply], before = evals[info.ply - 1], best = before && before.lines && before.lines[0], reply = after && after.lines && after.lines[0];
     var bad = ['inaccuracy', 'mistake', 'miss', 'blunder'].indexOf(k) >= 0;
     var sentence = function (t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) + '.' : ''; };
+    var fits = function (st) { return st.net >= 2 && info.wpBefore < 50 ? null : st; };
     var bestLine = function () {
       if (!best || best.uci === info.uci) return '';
       var r = info.reasons, mates = best.mate != null && (c === 'w' ? best.mate > 0 : best.mate < 0) && Math.abs(best.mate) > 1;
-      var why = mates ? 'it forces checkmate in ' + Math.abs(best.mate) + ' moves' : moveReason(p0, best.uci, c, pm, lineStory(p0, best.pv, c, pm), 'named');
+      var why = mates ? 'it forces checkmate in ' + Math.abs(best.mate) + ' moves' : moveReason(p0, best.uci, c, pm, fits(lineStory(p0, best.pv, c, pm)), 'named');
+      if (/^it attacks [^,]*$/.test(why) && !forkInfo(p0, best.uci) && !followUp(p0, best.pv, c, pm, info.wpBefore)) why += ', and the opponent must deal with that first';
       if (r.allowsMate && !/checkmate/.test(why)) why = 'it stops the checkmate';
-      return 'The best move was ' + moveWords(p0, best.uci) + (why ? ', because ' + why : '') + '.';
+      var line = 'The best move was ' + moveWords(p0, best.uci), then = aims(p0, best.uci).length || forkInfo(p0, best.uci) || !why || weakWhy.test(why) || /later$/.test(why) ? followUp(p0, best.pv, c, pm, info.wpBefore) : '';
+      if (mates || r.allowsMate) then = '';
+      if (then && (weakWhy.test(why) || /later$/.test(why))) why = '';
+      return line + (!why ? '.' : then ? '. ' + cap1(why) + '.' : ', because ' + why + '.') + (then ? ' ' + then : '');
     };
     if (bad) {
       L.push(badReason(game, info, before, after), bestLine());
       if (info.givenBack && k !== 'miss') L.push('You got lucky: the opponent did not take the chance.');
     } else {
       var why = after && after.terminal === 'checkmate' ? '' : sentence(moveReason(p0, info.uci, c, pm, reply ? lineStory(p0, [info.uci].concat(reply.pv), c, pm) : null));
+      if (why && reply && aims(p0, info.uci).length) why = [why, followUp(p0, [info.uci].concat(reply.pv), c, pm, info.wpAfter)].filter(Boolean).join(' ');
       if (after && after.terminal) L.push(after.terminal === 'checkmate' ? 'Checkmate! Game over.' : 'The game is a draw.');
       else if (k === 'forced') L.push('This was the only legal move.');
       else if (k === 'book') L.push(game._book && game._book.name ? 'A normal move in the ' + game._book.name + '.' : 'A normal opening move.');
@@ -1495,22 +1563,12 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       else L.push(why || (k === 'best' ? 'The strongest move here.' : k === 'excellent' ? 'A strong move.' : 'A fine move.'));
       if (k === 'good') L.push(bestLine());
     }
-    return { title: CLASSES[k].label, move: moveLabel(info), lines: L.filter(Boolean) };
+    return { title: CLASSES[k].label, move: moveLabel(info), lines: L.filter(Boolean).map(function (t) { return t.trim(); }) };
   }
 
-  // ---- Carl's full explanation: why the move is good or bad, and why the alternative is better or worse ----
   function moveAt(pos, uci) {
     var m = C.uciToMove(pos, uci);
     return m && { san: pos.san(m), uci: m.uci, from: m.from, to: m.to, piece: m.piece, captured: m.captured, promotion: m.promotion, flags: m.flags, color: pos.turn };
-  }
-  // prev: the move before, to tell a recapture from a capture
-  function moveIdeas(pos, uci, prev) {
-    var m = moveAt(pos, uci); if (!m) return [];
-    var after = pos.after(C.uciToMove(pos, uci)), out = describeMove({ moves: [m], positions: [pos, after] }, 1), c = pos.turn;
-    var h = pos.hanging(c), n = after.hanging(c);
-    if (h.value >= 3 && n.value < h.value && netLossAt(pos, h.sq, c) >= 2 && !m.captured && !pos.inCheck()) out.push('Gets the ' + pieceName(pos.board[h.sq]) + ' on ' + C.sqName(h.sq) + ' out of danger.');
-    if (m.captured && prev && prev.captured && prev.to === m.to) out[0] = 'Recaptures the ' + pieceName(m.captured) + '.';
-    return out;
   }
   function pieceList(a) {
     var n = {}, words = ['', 'a', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
@@ -1521,7 +1579,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   function lineStory(pos, pv, c, prev) {
     var p = pos, ms = [], seq = [], i, n;
     for (i = 0; i < pv.length && i < 9; i++) { var m = moveAt(p, pv[i]); if (!m) break; ms.push(m); seq.push(p); p = p.after(C.uciToMove(p, pv[i])); }
-    var res = { pv: [], text: '', net: 0, lost: [], won: [], steps: [], mate: p.isCheckmate() };
+    var res = { pv: [], net: 0, lost: [], won: [], mate: p.isCheckmate() };
     if (!ms.length) return res;
     // stop where no exchange is half finished; the last known move only counts if it takes nothing
     for (n = res.mate ? ms.length : Math.min(8, ms.length); n > 0 && !res.mate; n--) if (!ms[n - 1].captured && !ms[n - 1].promotion || (n < ms.length && !ms[n].captured)) break;
@@ -1539,29 +1597,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     var show = res.mate ? ms.length : Math.min(ms.length, Math.max(res.net ? last : 0, 5));
     while (!res.mate && show < ms.length && ms[show].captured && ms[show].to === ms[show - 1].to) show++;
     res.pv = pv.slice(0, show);
-    res.steps = ms.slice(0, Math.min(show, 9)).map(function (x, j) { return { m: seq[j].full + (x.color === 'w' ? '. ' : '... ') + x.san, me: x.color === c, t: stepWords(seq[j], x.uci, c, j ? ms[j - 1] : prev, ms[j + 2]).join(' ') }; });
-    res.text = ms.slice(0, show).map(function (x, j) { return x.color === 'w' ? seq[j].full + '. ' + x.san : j ? x.san : seq[j].full + '... ' + x.san; }).join(' ');
     return res;
-  }
-  function materialWords(st) {
-    if (st.net >= 1) return 'You win ' + pieceList(st.won) + (st.lost.length ? ' for ' + pieceList(st.lost) : '') + '.';
-    if (st.net <= -1) return 'You lose ' + pieceList(st.lost) + (st.won.length ? ' and only get ' + pieceList(st.won) + ' back' : '') + '.';
-    return '';
-  }
-  // The position as player c sees it.
-  function standing(e, c) {
-    if (e.terminal) return e.terminal !== 'checkmate' ? 'a draw' : e.winner === c ? 'won by checkmate' : 'lost by checkmate';
-    var s = c === 'w' ? 1 : -1;
-    if (e.mate != null) return (e.mate * s > 0 ? 'a forced win, mate in ' : 'a forced loss, mate in ') + Math.abs(e.mate);
-    var v = e.cp * s, a = Math.abs(v), w = v > 0 ? 'better' : 'worse';
-    return (a < 40 ? 'about equal' : a < 120 ? 'slightly ' + w + ' for you' : a < 300 ? 'clearly ' + w + ' for you' : v > 0 ? 'winning for you' : 'losing for you') + ' (' + fmtEval(e) + ')';
-  }
-  function gradeWords(info) {
-    var a = Math.round(info.wpBefore), b = Math.round(info.wpAfter), d = Math.round(info.loss), k = info.cls;
-    if (k === 'miss') return 'It is called a miss because there was a chance to punish the opponent, and it slipped away: your winning chances went from ' + a + '% to ' + b + '%.';
-    if (k !== 'inaccuracy' && k !== 'mistake' && k !== 'blunder') return '';
-    var lim = k === 'blunder' ? 'from ' + CFG.mistake + ' points it is a blunder' : k === 'mistake' ? CFG.inaccuracy + ' to ' + CFG.mistake + ' points is a mistake' : CFG.good + ' to ' + CFG.inaccuracy + ' points is an inaccuracy';
-    return 'Your winning chances went from ' + a + '% to ' + b + '%. ' + (d >= CFG.mistake || k !== 'blunder' ? 'That is a drop of ' + d + ' points, and ' + lim + '.' : 'Allowing a forced mate makes it a blunder.');
   }
   // ---- What each move in a line does, in plain words. Only things that can be read off the board. ----
   function onSq(pos, sq) { return pieceName(pos.board[sq]) + ' on ' + C.sqName(sq); }
@@ -1667,16 +1703,6 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       p0.attackers(q, c).indexOf(mv.from) >= 0 && p1.attackers(q, c).indexOf(mv.to) < 0 ? 'guard' : netLossAt(p0, q, c) >= 2 ? 'ignored' : 'weak';
     return f;
   }
-  function lossCause(p0, uci, p1, pv, c, lost) {
-    var f = lossFact(p0, uci, p1, pv, c, lost); if (!f) return '';
-    var what = f.piece + ' on ' + C.sqName(f.sq);
-    if (f.kind === 'moved') return 'The move puts your ' + what + ', where the ' + f.by + ' attacks it.';
-    if (f.kind === 'later') return f.soon ? 'Your ' + what + ' is not attacked yet, but the moves below force it to fall.' : '';
-    if (f.kind === 'opened') return 'The ' + f.mover + ' stood between the ' + f.by + ' and your ' + what + '. Now that it has moved, the line is open.';
-    if (f.kind === 'guard') return 'The ' + f.mover + ' was protecting your ' + what + ', which the ' + f.by + ' attacks. After the move ' + (f.left ? 'it has one defender less.' : 'nothing protects it.');
-    if (f.kind === 'ignored') return 'Your ' + what + ' was already under attack from the ' + f.by + ', and this move does nothing about it.';
-    return 'Your ' + what + ' is attacked by the ' + f.by + ', and it does not have enough protection for what comes.';
-  }
   // Things that can be counted in a position, to show what differs when no piece is won or lost.
   function traits(pos, c) {
     var o = { home: 0, mob: 0, iso: 0, dbl: 0, pass: 0 }, up = c === 'w' ? 1 : -1, hr = c === 'w' ? 0 : 7, own = c === 'w' ? 'P' : 'p', their = c === 'w' ? 'p' : 'P', files = [0, 0, 0, 0, 0, 0, 0, 0], i;
@@ -1695,109 +1721,53 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     o.shield = 0;
     for (i = -1; i < 2; i++) for (r = 1; r < 3; r++) { var y = (k >> 3) + up * r; if (kx + i >= 0 && kx + i < 8 && y >= 0 && y < 8 && pos.board[y * 8 + kx + i] === own) o.shield++; }
     o.middle = pos.nonPawnMaterial() > 26 && kx > 2 && kx < 6 && !(c === 'w' ? /[KQ]/ : /[kq]/).test(pos.castling);
+    o.canCastle = (c === 'w' ? /[KQ]/ : /[kq]/).test(pos.castling); o.castled = kx < 3 || kx > 5;
     return o;
   }
   function endOf(pos, pv, n) { for (var i = 0; i < n && i < pv.length; i++) { var m = C.uciToMove(pos, pv[i]); if (!m) break; pos = pos.after(m); } return pos; }
-  function differences(pa, pb, c, bestSan) { // pa: after the played line, pb: after the better one
-    var opp = c === 'w' ? 'b' : 'w', a = traits(pa, c), b = traits(pb, c), x = traits(pa, opp), y = traits(pb, opp), L = [];
-    if (a.middle && !b.middle) L.push('your king stays in the middle and can no longer castle');
-    if (a.home > b.home) L.push('you have ' + a.home + ' knight' + (a.home > 1 ? 's or bishops' : ' or bishop') + ' still on the starting squares, against ' + b.home);
-    if (y.home > x.home) L.push('the opponent\'s pieces come out faster');
-    if (b.shield > a.shield && pa.nonPawnMaterial() > 26 && !a.middle) L.push('your king has fewer pawns in front of it (' + a.shield + ' against ' + b.shield + ')');
-    if (b.pass > a.pass) L.push('you do not get the passed pawn'); else if (x.pass > y.pass) L.push('there is a passed pawn against you');
-    if (a.iso + a.dbl > b.iso + b.dbl) L.push('your pawns are weaker, with more of them isolated or doubled');
-    if (b.mob - a.mob >= 6 && !pa.inCheck() && !pb.inCheck()) L.push('your pieces have less room (' + a.mob + ' possible moves against ' + b.mob + ')');
-    if (x.mob - y.mob >= 6 && !pa.inCheck() && !pb.inCheck()) L.push('the opponent\'s pieces are more active (' + x.mob + ' possible moves against ' + y.mob + ')');
-    return L.length ? 'Compared with ' + bestSan + ': ' + listWords(L.slice(0, 3)) + '.' : '';
-  }
-
-  // Sections { h, lines, steps, end, demo }; steps: { m, t, me } for each move in the line: demo has the same form as in demos().
-  function coachTalk(game, evals, info) {
-    var before = evals[info.ply - 1], after = evals[info.ply], c = info.color, r = info.reasons || {}, out = [], told = 0, L, E;
-    if (!info.cls || !before || !after) return out;
-    var p0 = game.positions[info.ply - 1], p1 = game.positions[info.ply], k = info.cls;
-    var bad = ['inaccuracy', 'mistake', 'miss', 'blunder'].indexOf(k) >= 0;
-    var best = before.lines && before.lines[0], second = before.lines && before.lines[1], reply = after.lines && after.lines[0];
-    var pm = game.moves[info.ply - 2], pl = game.moves[info.ply - 1];
-    // st: a line to walk through move by move, end: what it adds up to
-    var add = function (h, lines, st, end, demo) {
-      lines = lines.filter(Boolean); end = (end || []).filter(Boolean);
-      if (lines.length || end.length) out.push({ h: h, lines: lines, steps: st ? st.steps : [], end: end, demo: demo && demo.pv.length ? demo : null });
+  // ---- Carl's walk-through: the same story as the short text, played out on the board one move at a time. ----
+  // lines: { pos, pv }. steps: { line, n: moves played, h, t }. Texts speak to the player who made the move.
+  function lesson(game, evals, info) {
+    var before = evals[info.ply - 1], after = evals[info.ply], c = info.color, r = info.reasons || {}, steps = [], lines = [];
+    if (!info.cls || !before || !after) return null;
+    var p0 = game.positions[info.ply - 1], pm = game.moves[info.ply - 2], bad = ['inaccuracy', 'mistake', 'miss', 'blunder'].indexOf(info.cls) >= 0;
+    var best = before.lines && before.lines[0], reply = after.lines && after.lines[0];
+    var walk = function (pv, first, most, end, fallback) {
+      var p = p0, prev = pm, ms = [], i, id = lines.length, n = Math.min(most, pv.length);
+      for (i = 0; i < pv.length && i < 7; i++) { var m = moveAt(p, pv[i]); if (!m) break; ms.push({ m: m, p: p }); p = p.after(C.uciToMove(p, pv[i])); }
+      n = Math.min(n, ms.length);
+      // never stop in the middle of an exchange, and take one more move if that is where the point shows
+      var whole = function (k) { while (k < ms.length && k > 0 && ms[k].m.captured && ms[k].m.to === ms[k - 1].m.to) k++; return k; };
+      n = whole(n);
+      if (end && most === 3 && n < ms.length && !end(endOf(p0, pv, n)) && end(endOf(p0, pv, whole(n + 1)))) n = whole(n + 1);
+      lines.push({ pos: p0, pv: pv.slice(0, n) });
+      ms.slice(0, n).forEach(function (x, j) {
+        var words = stepWords(x.p, x.m.uci, c, prev, ms[j + 2] && ms[j + 2].m).slice(0, 2).join(' ').replace(/^Takes (your|the opponent's) \w+ on [a-h][1-8]\. /, '');
+        steps.push({ line: id, n: j + 1, h: j ? x.m.color === c ? 'Then you play' : j === 1 ? 'The opponent\'s answer' : 'The opponent\'s move' : first, t: cap1(moveWords(x.p, x.m.uci)) + '. ' + words });
+        prev = x.m;
+      });
+      var tail = end && end(endOf(p0, pv, n)) || fallback;
+      // the same kind of attack can be worth a lot in one position and nothing in another
+      var aim = !tail && bad && !id && n > 1 && ms[n] && aims(ms[n - 1].p, ms[n - 1].m.uci)[0];
+      if (aim && !aim.pin && aim.sq === ms[n].m.from) tail = 'But here the attack gains little: the ' + pieceName(ms[n].m.piece) + ' simply moves away.';
+      if (tail && steps.length) steps[steps.length - 1].t += ' ' + tail;
     };
-    var demo = function (from, st, text, color) { return { label: '▶ Show on the board', from: from, pv: st.pv, text: text, arrows: [[[C.sqIdx(st.pv[0].slice(0, 2)), C.sqIdx(st.pv[0].slice(2, 4))]]], color: color }; };
-    var idea = function (uci) { return stepWords(p0, uci, c, pm).join(' '); };
-    var total = function (st, from, pv) {
-      var w = materialWords(st); if (!w) return '';
-      var bal = matBal(endOf(from, pv, st.pv.length), c);
-      return 'Added up: ' + w.charAt(0).toLowerCase() + w.slice(1) + (bal === 0 ? ' Material is then level.' : ' On the whole board you are then ' + Math.abs(bal) + ' point' + (Math.abs(bal) === 1 ? '' : 's') + (bal > 0 ? ' ahead' : ' behind') + ' in material' + (told++ ? '.' : ' (pawn 1, knight and bishop 3, rook 5, queen 9).'));
-    };
-    var st = reply && reply.pv.length ? lineStory(p1, reply.pv, c, pl) : null;
-    // material won or lost by the played move itself belongs to its line
-    var full = st ? lineStory(p0, [info.uci].concat(reply.pv), c, pm) : null;
-
+    var played = [info.uci].concat(reply ? reply.pv : []), opp = c === 'w' ? 'b' : 'w', other = bad && best && best.uci !== info.uci;
+    var len = other && reply ? Math.min(6, played.length, best.pv.length) : 0, gap = len ? gapWords(endOf(p0, played, len), endOf(p0, best.pv, len), c) : '';
     if (bad) {
-      var bs = best && best.uci !== info.uci ? lineStory(p0, best.pv, c, pm) : null, diff = bs && full ? full.net - bs.net : 0;
-      add('What ' + info.san + ' does', [idea(info.uci)]);
-      L = []; E = [];
-      if (r.allowsMate) L.push('It lets the opponent force checkmate in ' + r.allowsMate + '. The king cannot get away:');
-      else if (st) {
-        if (full.net <= -1 || r.hangs) L.push(lossCause(p0, info.uci, p1, reply.pv, c, full.net <= -1 ? full.lost : null));
-        L.push('The strongest answer is ' + reply.san + '.' + (full.net <= -1 ? ' This is how the material goes:' : ' This is what happens then:'));
-        E.push(total(full, p0, [info.uci].concat(reply.pv)));
-        if (full.net >= 1 && diff < 0) E.push('You do win something, but less than you could have.');
-        if (bs && diff > -1 && !r.missedMate) {
-          var n = Math.min(6, 1 + reply.pv.length, best.pv.length);
-          E.push('Material is not the reason here, it is about how the pieces stand. ' + (differences(endOf(p0, [info.uci].concat(reply.pv), n), endOf(p0, best.pv, n), c, best.san) || 'There is no single thing to point at: the engine sees the difference when it calculates further ahead.'));
-        }
-      }
-      E.push('After ' + info.san + ' the position is ' + standing(after, c) + '. Before it, it was ' + standing(best || before, c) + '.');
-      add('Why ' + info.san + ' is ' + (k === 'miss' ? 'a miss' : k === 'inaccuracy' ? 'not the best' : 'bad'), L, st, E, st && demo(info.ply, st, 'This is how the opponent can answer.', '#e0533d'));
-      if (bs) {
-        L = []; E = [];
-        if (r.missedMate) L.push('It forces checkmate in ' + r.missedMate + '. The king never gets a free moment:');
-        else {
-          var th = p1.hanging(c), ab = endOf(p0, best.pv, 1);
-          if (r.allowsMate) L.push('Above all, it stops the mate.');
-          else if (full && full.net <= -1 && diff <= -1) L.push(bs.net >= 1 ? 'It wins material instead of losing it.' : bs.net > -1 ? 'It keeps everything protected, so the loss above never happens.' : 'It also costs something, but less.');
-          else if (th.value >= 3 && ab.board[th.sq] === p1.board[th.sq] && netLossAt(p1, th.sq, c) >= 2 && netLossAt(ab, th.sq, c) === 0) L.push('Your ' + onSq(p1, th.sq) + ' stays protected.');
-          L.push('This is how the game could go on:');
-        }
-        E.push(total(bs, p0, best.pv));
-        E.push('That would be ' + standing(best, c) + ', instead of ' + standing(after, c) + '.');
-        add('Why ' + best.san + ' is better', L, bs, E, demo(info.ply - 1, bs, best.san + ' was the strongest move. This is how the game could go on.', '#81b64c'));
-      }
-      add('Why this grade', [gradeWords(info), info.givenBack ? 'In the game it went unpunished: ' + info.givenBack + ' gave the chance straight back, so the result was not decided here. The grade looks at the move itself, not at what came after.' : '']);
-      add('Remember', [r.allowsMate ? 'Before you move, look at every check the opponent can give.' : r.missedMate ? 'When the enemy king is exposed, look at every check first.' : r.hangs || full && full.net <= -2 ? 'Before you move, ask which of your pieces can be taken, and count attackers and defenders.' : reply && forkInfo(p1, reply.uci) ? 'Look for squares where one enemy piece can attack two of yours.' : r.missedWin || k === 'miss' ? 'When the opponent makes a surprising move, stop and ask what it left unprotected.' : '']);
-      return out;
-    }
-    if (after.terminal) { add('Why ' + info.san + ' is good', [after.terminal === 'checkmate' ? idea(info.uci) : 'The game ends in a draw here.']); return out; }
-    L = [idea(info.uci)]; E = [];
-    if (k === 'forced') L.push('There was no choice: it is the only legal move.');
-    if (k === 'book') L.push('It is known theory' + (game._book && game._book.name ? ' in the ' + game._book.name : '') + ', played by strong players many times.');
-    if (k === 'brilliant') L.push('It gives up material on purpose, because what comes back is worth more.');
-    if (full && k !== 'book') {
-      if (after.mate != null && (c === 'w' ? after.mate > 0 : after.mate < 0)) L.push('It forces checkmate in ' + Math.abs(after.mate) + ':');
-      else L.push((info.wpAfter < 30 ? 'The position is difficult, but no other move does much better. ' : '') + 'The best answer is ' + reply.san + ', and then it can go like this:');
-      E.push(total(full, p0, [info.uci].concat(reply.pv)));
-      if (full.net > -1 && full.net < 1 && info.wpAfter >= 30 && after.mate == null) E.push('Nothing is lost along the way.');
-    }
-    E.push('The position is ' + standing(after, c) + '.');
-    add(k === 'forced' || info.wpAfter < 30 ? 'About ' + info.san : 'Why ' + info.san + ' is good', L, k !== 'book' ? st : null, E, full && k !== 'forced' ? demo(info.ply - 1, full, 'This is how the game could go on after ' + info.san + '.', '#81b64c') : null);
-    var other = best && best.uci !== info.uci ? best : second;
-    if (other && k !== 'forced' && other.uci !== info.uci) {
-      var os = lineStory(p0, other.pv, c, pm), better = other === best && !info.isBest && k !== 'book' && (c === 'w' ? score(other) - score(after) : score(after) - score(other)) > 0;
-      var om = other.mate != null && (c === 'w' ? other.mate < 0 : other.mate > 0);
-      var gap = second && !better ? info.wpAfter - wpK(other, c, ratingK(game.headers)) : 0;
-      L = [om ? 'It runs into a forced checkmate:' : gap >= CFG.inaccuracy && os.net <= -1 ? lossCause(p0, other.uci, endOf(p0, other.pv, 1), other.pv.slice(1), c, os.lost) : '']; E = [];
-      if (!om) L.push('This is how the game could go on:');
-      E.push(total(os, p0, other.pv));
-      if (gap >= CFG.inaccuracy && full && !om && os.net - full.net > -1) { var n2 = Math.min(6, 1 + reply.pv.length, other.pv.length); E.push(differences(endOf(p0, other.pv, n2), endOf(p0, [info.uci].concat(reply.pv), n2), c, info.san)); }
-      E.push('The position would be ' + standing(other, c) + ', compared with ' + standing(after, c) + ' after ' + info.san + '.');
-      if (better && info.loss < CFG.good) E.push('The difference is small, so ' + info.san + ' is still fine.');
-      if (!better && k !== 'book') E.push(gap >= CFG.inaccuracy ? 'That is a big difference, which is why finding ' + info.san + ' mattered.' : gap < CFG.excellent ? 'Both moves are about as good.' : '');
-      add(better ? 'Why ' + other.san + ' is a little better' : k === 'book' ? 'Another good move: ' + other.san : gap < CFG.excellent ? 'What about ' + other.san + '?' : 'Why not ' + other.san + '?', L, os, E, demo(info.ply - 1, os, 'This is how the game could go on after ' + other.san + '.', better ? '#81b64c' : '#749bbf'));
-    }
-    return out;
+      walk(played, 'Your move', r.allowsMate ? 2 * r.allowsMate : 3, function (end) { return r.allowsMate ? '' : outcome(p0, end, opp, c, settled(p0, played, opp, pm, 100 - info.wpAfter)).replace(/^That wins (.*)\.$/, 'So the opponent won $1 in the end.'); }, r.allowsMate ? '' : gap);
+      if (other) walk(best.pv, 'The best move', r.missedMate ? 2 * r.missedMate - 1 : 3, function (end) { return r.missedMate ? '' : outcome(p0, end, c, c, settled(p0, best.pv, c, pm, info.wpBefore)).replace(/^That wins (.*)\.$/, 'So you won $1 in the end.'); });
+      var tr = /^b$/i.test(game.moves[info.ply - 1].piece) && /^n$/i.test(game.moves[info.ply - 1].captured || '');
+      var tip = r.allowsMate ? 'Before you move, look at every check the opponent can give.' : r.missedMate ? 'When the enemy king is exposed, look at every check first.' :
+        r.hangs ? 'Before you move, ask which of your pieces can be taken, and count attackers and defenders.' :
+        reply && forkInfo(game.positions[info.ply], reply.uci) ? 'Look for squares where one enemy piece can attack two of yours.' :
+        tr ? 'Before you trade, look at the piece that takes back. If it ends up better than before, the trade helped the opponent.' :
+        other && aims(p0, best.uci).length ? 'An attack is only good if the answer costs something. Ask what you can do once the attacked piece has moved.' :
+        reply && aims(game.positions[info.ply], reply.uci).length ? 'Before you move, ask what the opponent can attack next, and what happens when your piece has to move.' :
+        info.cls === 'miss' ? 'When the opponent makes a surprising move, stop and ask what it left unprotected.' : '';
+      if (tip && steps.length) steps.push({ line: steps[steps.length - 1].line, n: steps[steps.length - 1].n, h: 'Remember', t: tip });
+    } else walk(played, 'Your move', info.cls === 'book' || info.cls === 'forced' ? 1 : 3, function (end) { return info.cls === 'book' ? '' : outcome(p0, end, c, c, settled(p0, played, c, pm, info.wpAfter)); });
+    return steps.length ? { lines: lines, steps: steps } : null;
   }
 
   function annotatedPGN(game, evals, cl) {
@@ -1826,7 +1796,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     return out + lines.join('\n') + '\n';
   }
 
-  return { CLASSES: CLASSES, ORDER: ORDER, winPct: winPct, wpFor: wpFor, fmtEval: fmtEval, fmtTime: fmtTime, normalize: normalize, terminalEval: terminalEval, classify: classify, summarize: summarize, tipsFor: tipsFor, explain: explain, moveWords: moveWords, coachTalk: coachTalk, demos: demos, keyPlies: keyPlies, describeMove: describeMove, annotatedPGN: annotatedPGN, bookInfo: bookInfo, bookInfoGame: bookInfoGame, setBook: setBook, setPolyglot: setPolyglot, polyKey: polyKey, polyMoves: polyMoves, CFG: CFG, estRating: estRating, moveLabel: moveLabel };
+  return { CLASSES: CLASSES, ORDER: ORDER, winPct: winPct, wpFor: wpFor, fmtEval: fmtEval, fmtTime: fmtTime, normalize: normalize, terminalEval: terminalEval, classify: classify, summarize: summarize, tipsFor: tipsFor, explain: explain, moveWords: moveWords, lesson: lesson, keyPlies: keyPlies, describeMove: describeMove, annotatedPGN: annotatedPGN, bookInfo: bookInfo, bookInfoGame: bookInfoGame, setBook: setBook, setPolyglot: setPolyglot, polyKey: polyKey, polyMoves: polyMoves, CFG: CFG, estRating: estRating, moveLabel: moveLabel };
 })();
 if (typeof module !== 'undefined') module.exports = Review;
 </script>
@@ -2484,7 +2454,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     evals[n - 1] = before; evals[n] = after;
     var cl = R.classify(vg, evals); vg._book = cl.book;
     return { info: cl.moves[n - 1], before: before, text: function () { return tellPlayer(cl.moves[n - 1].color, R.explain(vg, evals, cl.moves[n - 1])); },
-      talk: function () { return tellTalk(cl.moves[n - 1].color, R.coachTalk(vg, evals, cl.moves[n - 1])); } };
+      lesson: function () { return tellLesson(cl.moves[n - 1].color, R.lesson(vg, evals, cl.moves[n - 1])); } };
   }
   function gradeMove(ex, j) {
     var m = ex.moves[j - 1], p0 = ex.positions[j - 1], p1 = ex.positions[j], inst = gradeEngine(), before, after;
@@ -2617,7 +2587,6 @@ if (typeof module !== 'undefined') module.exports = Review;
       html += arrowSVG(C.sqIdx(rb.uci.slice(0, 2)), C.sqIdx(rb.uci.slice(2, 4)), '#81b64c');
     }
     var demo = S.mode === 'explore' && S.explore && S.explore.demo;
-    if (demo) (demo.arrows[S.explore.idx] || []).forEach(function (a) { html += arrowSVG(a[0], a[1], demo.color); });
     if (S.showBest && S.mode !== 'retry' && !demo) {
       ev = curEval();
       var l = ev && ev.lines && ev.lines[0];
@@ -2745,6 +2714,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     afterNav();
   }
   function step(d) {
+    if (S.mode === 'explore' && S.explore && S.explore.demo) { lessonStep(S.lesson.i + d); return; }
     if (S.mode === 'explore' && S.explore) {
       var ni = S.explore.idx + d;
       if (ni < 0) { go(S.explore.base - 1); return; }
@@ -2954,8 +2924,6 @@ if (typeof module !== 'undefined') module.exports = Review;
       requestLive();
     });
   }
-  // The coach plays out a line on the board, one move at a time.
-  var DEMO_MS = 1000;
   // The review texts speak to the player who made the move. For the opponent's moves, "you" becomes "they".
   function toPlayer(color, t) {
     var me = myName().toLowerCase(), h = S.game.headers, w = (h.White || '').toLowerCase(), b = (h.Black || '').toLowerCase();
@@ -2968,45 +2936,38 @@ if (typeof module !== 'undefined') module.exports = Review;
     var f = function (t) { return toPlayer(color, t); };
     return { title: ex.title, move: ex.move, lines: ex.lines.map(f) };
   }
-  function linesText(ls) { return ls.map(function (t) { return '<p>' + esc(t).replace(/^The best move was ((?:(?!, because|\.$).)+)/, 'The best move was <b>$1</b>') + '</p>'; }).join(''); }
-  // Carl's full explanation, for the move it was asked for. The next move starts with the short text again.
-  var askedFor = '';
-  function talkKey() { return S.token + ':' + S.mode + ':' + curPos().fen(); }
-  function carlOpen() { return askedFor === talkKey(); }
-  function askButton() { return '<button class="btn" id="cAsk">Ask Carl</button>'; }
-  function talkText(secs) { return secs.map(function (s) { return [s.h + '.'].concat(s.lines, s.steps.map(function (x) { return x.who + ': ' + x.m.replace(/^\d+\.+ /, '') + '. ' + x.t; }), s.end).join(' '); }).join(' '); }
-  function tellTalk(color, secs) {
+  function linesText(ls) { return ls.map(function (t) { return '<p>' + esc(t).replace(/^The best move was ((?:(?!, because|\.).)+)/, 'The best move was <b>$1</b>') + '</p>'; }).join(''); }
+  // Carl's walk-through: one step on the board at a time, at the reader's own pace.
+  function tellLesson(color, l) {
+    if (!l) return null;
     var f = function (t) { return toPlayer(color, t); }, them = f('you') !== 'you';
-    if (them) secs = secs.filter(function (s) { return s.h !== 'Remember'; }); // advice is for the reader only
-    return secs.map(function (s) {
-      if (s.demo) s.demo.text = f(s.demo.text);
-      return { h: f(s.h), lines: s.lines.map(f), steps: s.steps.map(function (x) { return { m: x.m, who: x.me !== them ? 'You' : 'Opponent', t: f(x.t) }; }), end: s.end.map(f), demo: s.demo };
+    var steps = l.steps.filter(function (s) { return !them || s.h !== 'Remember'; }); // advice is for the reader only
+    return { lines: l.lines, steps: steps.map(function (s) { return { line: s.line, n: s.n, h: f(s.h), t: f(s.t) }; }) };
+  }
+  // from: the step to start at. Closing it brings back the game or the variation it was opened from.
+  function startLesson(l, from) {
+    var was = { ply: S.ply, mode: S.mode, explore: S.explore };
+    var lines = l.lines.map(function (x) {
+      var p = x.pos, ex = { base: S.explore && S.mode === 'explore' ? S.explore.base : S.ply, positions: [p], moves: [], idx: 0 };
+      x.pv.forEach(function (u) { var m = C.uciToMove(p, u); if (!m) return; ex.moves.push(mkMove(p, m)); p = p.after(m); ex.positions.push(p); });
+      return ex;
     });
+    S.lesson = { steps: l.steps, lines: lines, was: was };
+    lessonStep(from || 0);
   }
-  function talkHTML(secs, demos) {
-    var para = function (a) { return a.length ? '<p>' + esc(a.join(' ')) + '</p>' : ''; };
-    return '<div class="talk"><div class="small muted">Carl explains</div>' + secs.map(function (s, i) {
-      return '<h4>' + esc(s.h) + '</h4>' + para(s.lines) + (s.steps.length ? '<ol>' + s.steps.map(function (x) { return '<li class="' + (x.who === 'You' ? 'me' : '') + '"><b>' + esc(x.m) + '</b> <span class="small muted">' + x.who + '</span><br>' + esc(x.t) + '</li>'; }).join('') + '</ol>' : '') + para(s.end) +
-        (demos && s.demo ? '<button class="btn small" data-demo="' + i + '">' + esc(s.demo.label) + '</button>' : '');
-    }).join('') + '</div>';
-  }
-  function wireTalk(el, secs) {
-    if ($('cAsk')) $('cAsk').onclick = function () { askedFor = talkKey(); speak(talkText(secs)); renderCoach(); };
-    if ($('cShort')) $('cShort').onclick = function () { askedFor = ''; hush(); renderCoach(); };
-    el.querySelectorAll('[data-demo]').forEach(function (b) { b.onclick = function () { playDemo(secs[+b.dataset.demo].demo); }; });
-  }
-  function playDemo(d) {
-    var base = S.game.positions[d.from], p = base, ex = { base: d.from, positions: [base], moves: [], idx: 0, demo: d, back: S.ply };
-    d.pv.forEach(function (u) { var m = C.uciToMove(p, u); if (!m) return; ex.moves.push(mkMove(p, m)); p = p.after(m); ex.positions.push(p); });
+  function lessonStep(i) {
+    var L = S.lesson, st = L.steps[i]; if (!st) return;
+    var ex = L.lines[st.line], m = ex.moves[st.n - 1], fresh = S.explore !== ex || ex.idx < st.n;
+    L.i = i; ex.idx = st.n; ex.demo = true;
+    if (fresh) S.anim = { from: m.from, to: m.to };
     S.mode = 'explore'; S.explore = ex;
-    speak(d.text);
-    afterNav();
-    (function next(i) {
-      setTimeout(function () {
-        if (S.mode !== 'explore' || S.explore !== ex || !ex.demo || ex.idx !== i || i >= ex.moves.length) return;
-        step(1); soundFor(ex.moves[i]); next(i + 1);
-      }, DEMO_MS);
-    })(0);
+    afterNav(); if (fresh) soundFor(m);
+    showBoard();
+    speak(st.h + '. ' + st.t);
+  }
+  function closeLesson() {
+    var w = S.lesson.was; hush(); S.lesson = null;
+    if (w.mode === 'explore') { S.mode = 'explore'; S.explore = w.explore; afterNav(); } else go(w.ply);
   }
 
   /* ---------------- The coach's voice ---------------- */
@@ -3031,13 +2992,16 @@ if (typeof module !== 'undefined') module.exports = Review;
 
   /* ---------------- From key move to key move ---------------- */
   function nextKey() { return S.cl ? R.keyPlies(S.cl).filter(function (p) { return p > S.ply; })[0] || 0 : 0; }
+  function showBoard() {
+    // On a phone, bring the whole board up so the coach fits below it.
+    if (window.innerWidth < 920) { var top = $('pTop').getBoundingClientRect().top; if (Math.abs(top) > 12) window.scrollBy({ top: top - 4, behavior: 'smooth' }); }
+  }
   function goKey(ply) {
     if (S.mode === 'retry') exitRetry();
     switchTab('moves');
     var m = S.game.moves[ply - 1]; S.anim = { from: m.from, to: m.to };
     go(ply); soundFor(m);
-    // On a phone, bring the whole board up so the coach fits below it.
-    if (window.innerWidth < 920) { var top = $('pTop').getBoundingClientRect().top; if (Math.abs(top) > 12) window.scrollBy({ top: top - 4, behavior: 'smooth' }); }
+    showBoard();
   }
 
   // The Best button while exploring: names the best move for the position on the board and offers to play it.
@@ -3081,12 +3045,13 @@ if (typeof module !== 'undefined') module.exports = Review;
       return;
     }
     if (S.mode === 'explore' && S.explore && S.explore.demo) {
-      var dx = S.explore, dm = dx.demo, seq = '';
-      dx.moves.forEach(function (m, j) { var pos = dx.positions[j]; if (m.color === 'w') seq += pos.full + '. '; else if (j === 0) seq += pos.full + '... '; seq += (j === dx.idx - 1 ? '<b>' + esc(m.san) + '</b>' : esc(m.san)) + ' '; });
-      el.innerHTML = '<div class="coach"><span class="ci" style="background:' + dm.color + '">▶</span><div style="flex:1;min-width:0"><div class="ttl">' + esc(dm.text) + '</div><p class="small muted">' + seq + '</p></div></div>' +
-        '<div class="row cbtn"><button class="btn primary" id="cBack">← Back to the game</button><button class="btn" id="cReplay">↻ Play again</button></div>';
-      $('cBack').onclick = function () { hush(); go(dx.back); };
-      $('cReplay').onclick = function () { S.ply = dx.back; playDemo(dm); };
+      var L = S.lesson, st = L.steps[L.i], last = L.i === L.steps.length - 1;
+      el.innerHTML = '<div class="coach told"><span class="ci" style="background:' + (st.line ? '#81b64c' : '#749bbf') + '">' + (L.i + 1) + '</span><div style="flex:1;min-width:0"><div class="ttl">' + esc(st.h) + ' <span class="mv">' + (L.i + 1) + ' of ' + L.steps.length + '</span></div><p>' + esc(st.t) + '</p></div>' + voiceButton() + '</div>' +
+        '<div class="row cbtn"><button class="btn primary" id="cNext">' + (last ? 'Done' : 'Next step ▶') + '</button>' + (L.i ? '<button class="btn" id="cPrevStep">◀ Back</button>' : '') + (last ? '' : '<button class="btn" id="cBack">Close</button>') + '</div>';
+      $('cNext').onclick = function () { if (last) closeLesson(); else lessonStep(L.i + 1); };
+      if ($('cPrevStep')) $('cPrevStep').onclick = function () { lessonStep(L.i - 1); };
+      if ($('cBack')) $('cBack').onclick = closeLesson;
+      wireVoice();
       return;
     }
     if (S.mode === 'explore' && S.explore) {
@@ -3098,13 +3063,14 @@ if (typeof module !== 'undefined') module.exports = Review;
         line += (mi && mi.cls && ['best', 'excellent', 'good', 'forced'].indexOf(mi.cls) < 0 ? iconHTML(mi.cls) : '') + (j === ex.idx - 1 ? '<b>' + esc(m.san) + '</b>' : esc(m.san)) + ' ';
       });
       var better = ge && !gi.isBest && gi.bestSan && ['book', 'forced'].indexOf(gi.cls) < 0;
-      var talkX = ge ? cur.grade.told || (cur.grade.told = cur.grade.talk()) : [], openX = talkX.length && carlOpen();
+      
       html = '<div class="coach">' + (ge ? iconHTML(gi.cls) : '<span class="ci" style="background:#4f8fd9">⟲</span>') + '<div style="flex:1;min-width:0"><div class="ttl"' + (ge ? ' style="color:' + CL[gi.cls].color + '">' + esc(ge.title) + ' <span class="mv">' + esc(ge.move) + '</span>' : '>Try your own moves') + '</div>' + bestHTML() +
-        (openX ? talkHTML(talkX) : ge ? linesText(ge.lines) : cur && !cur.grade ? '<p class="muted">' + (S.analyzing ? 'The move is graded when the game analysis is done.' : 'Checking ' + esc(cur.san) + '…') + '</p>' : '') +
+        (ge ? linesText(ge.lines) : cur && !cur.grade ? '<p class="muted">' + (S.analyzing ? 'The move is graded when the game analysis is done.' : 'Checking ' + esc(cur.san) + '…') + '</p>' : '') +
         '<p class="small vline">' + (line ? (ge ? '<span class="muted">Your line:</span> ' : '') + line : '<span class="muted">Make a move on the board.</span>') + '</p>' +
-        '<div class="row" style="margin-top:8px">' + (openX ? '<button class="btn small" id="cShort">Short version</button>' : talkX.length ? '<button class="btn small" id="cAsk">Ask Carl</button>' : '') + (better ? '<button class="btn small" id="cBetter">Show best move</button>' : '') + '<button class="btn small" id="cBack">← Back to the game</button></div></div></div>';
+        '<div class="row" style="margin-top:8px">' + (ge ? '<button class="btn small" id="cAsk">Ask Carl</button>' : '') + (better ? '<button class="btn small" id="cBetter">Show best move</button>' : '') + '<button class="btn small" id="cBack">← Back to the game</button></div></div></div>';
       el.innerHTML = html;
-      wireTalk(el, talkX); wireBest();
+      if ($('cAsk')) $('cAsk').onclick = function () { var l = cur.grade.lesson(); if (l) startLesson(l); };
+      wireBest();
       $('cBack').onclick = function () { var b = S.explore.base; S.mode = 'game'; S.explore = null; go(b); };
       if ($('cBetter')) $('cBetter').onclick = function () { ex.idx--; playLine(cur.grade.before.lines[0]); };
       return;
@@ -3114,17 +3080,12 @@ if (typeof module !== 'undefined') module.exports = Review;
       html = '<div class="coach"><span class="ci" style="background:#749bbf">♞</span><div><div class="ttl">' + (S.cl && S.cl.book.name ? esc(S.cl.book.name) : 'Starting position') + '</div><p class="muted">' + (S.analyzing ? 'Analysis is running — you can already step through the moves.' : S.cl ? 'I am Carl, your coach. Let us look at the moves that decided the game.' : 'Make a move on the board to explore.') + '</p></div></div>' + (S.cl && S.sum && nextKey() ? '<div class="row cbtn"><button class="btn primary" id="cNext">Next ▶</button>' + voiceButton() + '</div>' : '');
     } else if (info2 && info2.cls) {
       var ex2 = tellPlayer(info2.color, R.explain(S.game, S.evals, info2));
-      var dem = R.demos(S.game, S.evals, info2);
-      [dem.why, dem.best].forEach(function (d) { if (d) d.text = toPlayer(info2.color, d.text); });
-      // worked out once per move: the card is redrawn often
-      var talk = S.sum && info2.told || tellTalk(info2.color, R.coachTalk(S.game, S.evals, info2)), open = talk.length && carlOpen();
-      if (S.sum) info2.told = talk;
-      html = '<div class="coach told">' + iconHTML(info2.cls) + '<div style="flex:1;min-width:0"><div class="ttl" style="color:' + CL[info2.cls].color + '">' + esc(ex2.title) + ' <span class="mv">' + esc(ex2.move) + '</span></div>' + (open ? talkHTML(talk, true) : linesText(ex2.lines)) +
+      html = '<div class="coach told">' + iconHTML(info2.cls) + '<div style="flex:1;min-width:0"><div class="ttl" style="color:' + CL[info2.cls].color + '">' + esc(ex2.title) + ' <span class="mv">' + esc(ex2.move) + '</span></div>' + linesText(ex2.lines) +
         '</div>' + voiceButton() + '</div>';
       var canRetry = ['inaccuracy', 'mistake', 'blunder', 'miss'].indexOf(info2.cls) >= 0;
-      html += '<div class="row cbtn">' + (open ? '<button class="btn" id="cShort">Short version</button>' : (talk.length ? askButton() : '') + (dem.best && canRetry ? '<button class="btn" id="cShowBest">Show best</button>' : '') + (canRetry ? '<button class="btn" id="cRetry" title="Try to find the best move yourself">Retry</button>' : '')) +
+      html += '<div class="row cbtn"><button class="btn" id="cAsk">Ask Carl</button>' + (canRetry && info2.bestUci !== info2.uci ? '<button class="btn" id="cShowBest">Show best</button>' : '') + (canRetry ? '<button class="btn" id="cRetry" title="Try to find the best move yourself">Retry</button>' : '') +
         '<button class="btn primary" id="cNext">' + (S.sum && !nextKey() ? 'Finish' : 'Next ▶') + '</button></div>';
-      if (S.sum) speakOnce(S.token + ':' + S.ply, ex2.title + '. ' + (open ? talkText(talk) : ex2.lines.join(' ')));
+      if (S.sum) speakOnce(S.token + ':' + S.ply, ex2.title + '. ' + ex2.lines.join(' '));
       if (S.cmpOn) {
         var mark = S.cmp[S.ply];
         html += '<div class="cmp"><div class="small muted">chess.com shows a different icon? Tap it' + (mark ? ' · <b>marked: ' + CL[mark].label + '</b>' : ' (leave empty if it matches)') + '</div><div class="cmpRow">' +
@@ -3135,7 +3096,6 @@ if (typeof module !== 'undefined') module.exports = Review;
       html = '<div class="coach"><span class="ci" style="background:#6b6864">' + (Math.ceil(S.ply / 2)) + '</span><div><div class="ttl">' + esc(R.moveLabel({ ply: S.ply, color: mv.color, san: mv.san })) + '</div><p class="muted">' + (S.analyzing ? 'Waiting for analysis…' : '') + '</p></div></div>';
     }
     el.innerHTML = html;
-    if (talk) wireTalk(el, talk);
     if ($('cRetry')) $('cRetry').onclick = function () { startRetry(S.ply); };
     el.querySelectorAll('.cmpB').forEach(function (b) {
       b.onclick = function () {
@@ -3149,8 +3109,16 @@ if (typeof module !== 'undefined') module.exports = Review;
       var k = nextKey();
       if (k) goKey(k); else if (S.sum) { hush(); switchTab('review'); } else step(1);
     };
+    wireVoice();
+    var teach = function (best) {
+      var l = tellLesson(info2.color, R.lesson(S.game, S.evals, info2)); if (!l) return;
+      startLesson(l, best ? Math.max(0, l.steps.findIndex(function (x) { return x.line === 1; })) : 0);
+    };
+    if ($('cAsk')) $('cAsk').onclick = function () { teach(false); };
+    if ($('cShowBest')) $('cShowBest').onclick = function () { teach(true); };
+  }
+  function wireVoice() {
     if ($('cVoice')) $('cVoice').onclick = function () { var on = store('gr.voice') !== true; store('gr.voice', on); hush(); spoken = ''; renderCoach(); };
-    if ($('cShowBest')) $('cShowBest').onclick = function () { playDemo(dem.best); };
   }
   function buildMoveList() {
     var el = $('mlist'); if (!el) return;
