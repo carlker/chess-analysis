@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1c1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Game Analysis">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Game Analysis</title>
-<style>:root{--bg:#1d1c1a;--panel:#272522;--panel2:#312e2b;--line:#3d3a36;--text:#ebe9e5;--muted:#a19d97;--accent:#81b64c;--light:#ebe7d3;--dark:#7a9a5a;--hl:rgba(255,236,94,.45)}
+<style>:root{--bg:#1d1c1a;--panel:#272522;--panel2:#312e2b;--line:#3d3a36;--text:#ebe9e5;--muted:#a19d97;--accent:#81b64c;--light:#ebecd0;--dark:#739552;--hl:rgba(255,236,94,.45)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -17,8 +24,8 @@ header.top h1 .logo{width:26px;height:26px;border-radius:6px;background:var(--ac
 @media(min-width:920px){.layout{grid-template-columns:minmax(0,640px) minmax(340px,1fr);padding:18px}}
 .board-col{min-width:0}
 .player{display:flex;align-items:center;gap:8px;padding:6px 2px;min-height:34px}
-.player .av{width:26px;height:26px;border-radius:4px;flex:none}
-.player .av.w{background:#f0eee9}.player .av.b{background:#3b3936;border:1px solid #555}
+.player .av{width:28px;height:28px;border-radius:5px;flex:none;padding:1px}
+.player .av{background:#4a4743}
 .player .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .player .rt{color:var(--muted);font-weight:400}
 .player .cap{font-size:15px;color:var(--muted);letter-spacing:-2px;white-space:nowrap;overflow:hidden}
@@ -30,25 +37,20 @@ header.top h1 .logo{width:26px;height:26px;border-radius:6px;background:var(--ac
 .evalbar .fill{position:absolute;left:0;right:0;bottom:0;background:#f4f2ee;transition:height .35s ease}
 .evalbar.flip .fill{bottom:auto;top:0}
 .evalbar .lbl{position:absolute;left:0;right:0;font-size:10px;font-weight:700;text-align:center;z-index:2}
-.board{position:relative;flex:1;aspect-ratio:1/1;container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:none;border-radius:3px;overflow:hidden}
+.board{position:relative;flex:1;min-width:0;aspect-ratio:1/1;container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:none;border-radius:4px;overflow:hidden}
 .sqs{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
 .sq{position:relative;display:flex;align-items:center;justify-content:center}
 .sq.l{background:var(--light)}.sq.d{background:var(--dark)}
 .sq .tint{position:absolute;inset:0;pointer-events:none}
-.sq.sel .tint{background:rgba(255,236,94,.5)}
+.sq.sel .tint{background:rgba(255,255,51,.5)}
 .sq .co{position:absolute;font-size:2.3cqw;font-weight:700;pointer-events:none;line-height:1}
 .sq .co.r{top:.5cqw;left:.6cqw}.sq .co.f{bottom:.4cqw;right:.7cqw}
 .sq.l .co{color:var(--dark)}.sq.d .co{color:var(--light)}
-.pc{position:relative;z-index:2;font-size:10.4cqw;line-height:1;pointer-events:none;font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans","Apple Symbols","Arial Unicode MS",serif;transform:translateY(-.3cqw)}
-.pc.w{color:#fff;-webkit-text-stroke:.35cqw #2b2926;paint-order:stroke fill;text-shadow:0 .4cqw .5cqw rgba(0,0,0,.25)}
-.pc.b{color:#1c1b19;-webkit-text-stroke:.15cqw #1c1b19;text-shadow:0 .4cqw .5cqw rgba(0,0,0,.25)}
-.sq.drag-src .pc{opacity:.35}
 .dot{position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(0,0,0,.18);z-index:3;pointer-events:none}
 .ring{position:absolute;inset:4%;border-radius:50%;border:.9cqw solid rgba(0,0,0,.18);z-index:3;pointer-events:none}
 .badge{position:absolute;top:-1.6cqw;right:-1.6cqw;width:5.6cqw;height:5.6cqw;border-radius:50%;z-index:6;display:grid;place-items:center;color:#fff;font-weight:800;font-size:2.9cqw;box-shadow:0 .3cqw .8cqw rgba(0,0,0,.45);pointer-events:none;letter-spacing:-.2cqw}
 .badge svg{width:62%;height:62%}
 .arrows{position:absolute;inset:0;z-index:5;pointer-events:none}
-.ghost{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-55%);line-height:1;font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans","Apple Symbols",serif}
 .promo{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;gap:2cqw}
 .promo button{width:16cqw;height:16cqw;border-radius:2cqw;border:0;background:var(--light);font-size:12cqw;line-height:1;display:grid;place-items:center}
 .controls{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
@@ -152,9 +154,14 @@ header.top h1{white-space:nowrap}
 .ccg input{background:#1c1b19;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;width:100%}
 .pcs{position:relative;z-index:2;width:100%;height:100%;pointer-events:none;display:block}
 .ghost{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-50%)}
+/* A finger hides the square, so the piece is lifted above it. */
+.ghost.touch{transform:translate(-50%,-68%) scale(1.45)}
+.sq.drag-src .pcs{opacity:.35}
+.sq.over::after{content:'';position:absolute;inset:0;border:.9cqw solid rgba(255,255,255,.75);z-index:4;pointer-events:none}
+.gone{position:absolute;inset:0;z-index:1}
 .pcg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
 .pcp{width:80%;height:80%}
-.pcc{width:16px;height:16px;margin-right:-4px;vertical-align:middle}
+.pcc{width:18px;height:18px;margin-right:-7px;vertical-align:middle;filter:drop-shadow(0 0 .7px #c9c5be)}
 .player .cap{letter-spacing:0;display:flex;align-items:center}
 .uchip{margin-left:auto;background:var(--panel2);border:0;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--text);max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .uchip+.pill{margin-left:6px}
@@ -185,11 +192,30 @@ a.btn{text-decoration:none;color:var(--text);display:inline-block}
 .btn.big{display:block;width:100%;min-height:52px;font-size:18px;font-weight:800;margin:14px 0 8px}
 details.more{border-top:1px solid var(--line);margin-top:12px}details.more>summary{cursor:pointer;padding:14px 2px;font-weight:600;color:var(--muted);list-style:none;display:flex;justify-content:space-between}
 details.more>summary::-webkit-details-marker{display:none}details.more>summary::after{content:'›';font-size:20px;line-height:1;transition:transform .15s}details.more[open]>summary::after{transform:rotate(90deg)}
+/* Buttons with an edge that is pressed down */
+button,label,summary,.it,.ln,.m{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,summary,.tabs,.controls{user-select:none;-webkit-user-select:none}
+.controls button,.btn{border-radius:9px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.22);transition:transform .06s,box-shadow .06s,background .12s}
+.controls button:active:not(:disabled),.btn:active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.22)}
+.controls button svg,.tabs svg{width:22px;height:22px;display:block;margin:0 auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.controls button{min-height:44px}
+.card{border-radius:12px}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:7px}
+.tabs svg{margin:0;width:20px;height:20px}
+.promo button{background:#f4f2ec;border-radius:2.4cqw;box-shadow:0 .8cqw 0 rgba(0,0,0,.35)}
+/* While solving, the bar tells nothing (and would give the answer away), so the board gets its room. */
+.mating .evalbar{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* On a phone each view has the screen to itself, with the tabs at the bottom. */
 @media(max-width:919px){
-  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  body{padding-top:env(safe-area-inset-top);padding-bottom:calc(64px + env(safe-area-inset-bottom))}
   .tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#191816;border-top:1px solid var(--line);border-bottom:0;padding-bottom:env(safe-area-inset-bottom)}
-  .tabs button{padding:17px 6px;border-bottom:0;border-top:3px solid transparent}.tabs button.act{border-top-color:var(--accent)}
+  .tabs button{flex-direction:column;gap:3px;padding:9px 6px 8px;border-bottom:0;font-size:12px}.tabs svg{width:24px;height:24px}.tabs button.act{color:var(--accent)}
+  /* the board goes from edge to edge, and the title row makes room for it */
+  body[data-view=moves] header.top{display:none}
+  .layout{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+  .board-wrap{margin:0 -8px;gap:0}.board,.evalbar{border-radius:0}.evalbar{width:18px}.evalbar .lbl{font-size:9px}
+  .controls button{min-height:48px;font-size:14px}
   body:not([data-view=moves]):not(.mating) .board-col,.mating .panel{display:none}
   .side{background:none;overflow:visible}.panel{padding:4px}
   .player{padding:4px 2px}
@@ -197,7 +223,7 @@ details.more>summary::-webkit-details-marker{display:none}details.more>summary::
 </style>
 </head>
 <body data-view="import">
-<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs> <g id="pc-wk" stroke-linecap="round" stroke-linejoin="round" transform="translate(5.000000, 5.000000)" stroke="#000000" stroke-width="1.5"> <line x1="15" y1="4.96764706" x2="15" y2="0" /> <line x1="12.8571429" y1="1.76470588" x2="17.1428571" y2="1.76470588" /> <path d="M17.5714286,7.5 C17.5714286,7.5 16.7142857,5.29411765 15,5.29411765 C13.2857143,5.29411765 12.4285714,7.5 12.4285714,7.5 C11.1428571,10.1470588 15,16.7647059 15,16.7647059 C15,16.7647059 18.8571429,10.1470588 17.5714286,7.5 Z" fill="#FFFFFF"/> <path d="M5.57142857,27.3529412 C10.2857143,30.4411765 18.8571429,30.4411765 23.5714286,27.3529412 L23.5714286,21.1764706 C23.5714286,21.1764706 31.2857143,17.2058824 28.7142857,11.9117647 C25.2857143,6.17647059 17.1428571,8.82352941 15,15.4411765 L15,18.5294118 L15,15.4411765 C12,8.82352941 3.85714286,6.17647059 1.28571429,11.9117647 C-1.28571429,17.2058824 5.57142857,20.7352941 5.57142857,20.7352941 L5.57142857,27.3529412 Z" fill="#FFFFFF"/> <path d="M5.57142857,21.1764706 C10.2857143,18.5294118 18.8571429,18.5294118 23.5714286,21.1764706" fill-opacity="0" fill="#000000"/> <path d="M5.57142857,24.2647059 C10.2857143,21.6176471 18.8571429,21.6176471 23.5714286,24.2647059" fill-opacity="0" fill="#000000" stroke-linecap="square"/> <path d="M5.57142857,27.3529412 C10.2857143,24.7058824 18.8571429,24.7058824 23.5714286,27.3529412" fill-opacity="0" fill="#000000"/> </g> <g id="pc-wq" stroke-linecap="round" stroke-linejoin="round" transform="translate(4.000000, 5.000000)" stroke="#000000" stroke-width="1.5"> <path d="M3.45945946,6.2 C3.45945946,7.17833299 2.68503308,7.97142857 1.72972973,7.97142857 C0.774426379,7.97142857 0,7.17833299 0,6.2 C0,5.22166701 0.774426379,4.42857143 1.72972973,4.42857143 C2.68503308,4.42857143 3.45945946,5.22166701 3.45945946,6.2 Z" fill="#FFFFFF"/> <path d="M17.7297297,2.21428571 C17.7297297,3.1926187 16.9553034,3.98571429 16,3.98571429 C15.0446966,3.98571429 14.2702703,3.1926187 14.2702703,2.21428571 C14.2702703,1.23595273 15.0446966,0.442857143 16,0.442857143 C16.9553034,0.442857143 17.7297297,1.23595273 17.7297297,2.21428571 Z" fill="#FFFFFF"/> <path d="M32,6.2 C32,7.17833299 31.2255736,7.97142857 30.2702703,7.97142857 C29.3149669,7.97142857 28.5405405,7.17833299 28.5405405,6.2 C28.5405405,5.22166701 29.3149669,4.42857143 30.2702703,4.42857143 C31.2255736,4.42857143 32,5.22166701 32,6.2 Z" fill="#FFFFFF"/> <path d="M10.3783784,3.1 C10.3783784,4.07833299 9.603952,4.87142857 8.64864865,4.87142857 C7.6933453,4.87142857 6.91891892,4.07833299 6.91891892,3.1 C6.91891892,2.12166701 7.6933453,1.32857143 8.64864865,1.32857143 C9.603952,1.32857143 10.3783784,2.12166701 10.3783784,3.1 Z" fill="#FFFFFF"/> <path d="M25.0810811,3.54285714 C25.0810811,4.52119013 24.3066547,5.31428571 23.3513514,5.31428571 C22.396048,5.31428571 21.6216216,4.52119013 21.6216216,3.54285714 C21.6216216,2.56452416 22.396048,1.77142857 23.3513514,1.77142857 C24.3066547,1.77142857 25.0810811,2.56452416 25.0810811,3.54285714 Z" fill="#FFFFFF"/> <path d="M4.32432432,18.6 C11.6756757,17.2714286 22.4864865,17.2714286 27.6756757,18.6 L29.4054054,7.97142857 L23.3513514,17.7142857 L23.3513514,5.31428571 L18.5945946,17.2714286 L16,3.98571429 L13.4054054,17.2714286 L8.64864865,4.87142857 L8.64864865,17.7142857 L2.59459459,7.97142857 L4.32432432,18.6 Z" fill="#FFFFFF"/> <path d="M4.32432432,18.6 C4.32432432,20.3714286 5.62162162,20.3714286 6.48648649,22.1428571 C7.35135135,23.4714286 7.35135135,23.0285714 6.91891892,25.2428571 C5.62162162,26.1285714 5.62162162,27.4571429 5.62162162,27.4571429 C4.32432432,28.7857143 6.05405405,29.6714286 6.05405405,29.6714286 C11.6756757,30.5571429 20.3243243,30.5571429 25.9459459,29.6714286 C25.9459459,29.6714286 27.2432432,28.7857143 25.9459459,27.4571429 C25.9459459,27.4571429 26.3783784,26.1285714 25.0810811,25.2428571 C24.6486486,23.0285714 24.6486486,23.4714286 25.5135135,22.1428571 C26.3783784,20.3714286 27.6756757,20.3714286 27.6756757,18.6 C20.3243243,17.2714286 11.6756757,17.2714286 4.32432432,18.6 Z" fill="#FFFFFF"/> <path d="M6.48648649,22.1428571 C9.51351351,21.2571429 22.4864865,21.2571429 25.5135135,22.1428571" /> <path d="M6.91891892,25.2428571 C12.1081081,24.3571429 19.8918919,24.3571429 25.0810811,25.2428571" /> </g> <g id="pc-wb" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 5.000000)" stroke="#000000" stroke-width="1.5"> <g fill="#FFFFFF"> <path d="M2.54545455,27.3529412 C5.42181818,26.4970588 11.1236364,27.7323529 14,25.5882353 C16.8763636,27.7323529 22.5781818,26.4970588 25.4545455,27.3529412 C25.4545455,27.3529412 26.8545455,27.8294118 28,29.1176471 C27.4230303,29.9735294 26.6,29.9911765 25.4545455,29.5588235 C22.5781818,28.7029412 16.8763636,29.9647059 14,28.6764706 C11.1236364,29.9647059 5.42181818,28.7029412 2.54545455,29.5588235 C1.39660606,29.9911765 0.574424242,29.9735294 0,29.1176471 C1.14884848,27.4058824 2.54545455,27.3529412 2.54545455,27.3529412 Z" /> <path d="M7.63636364,23.8235294 C9.75757576,26.0294118 18.2424242,26.0294118 20.3636364,23.8235294 C20.7878788,22.5 20.3636364,22.0588235 20.3636364,22.0588235 C20.3636364,19.8529412 18.2424242,18.5294118 18.2424242,18.5294118 C22.9090909,17.2058824 23.3333333,8.38235294 14,4.85294118 C4.66666667,8.38235294 5.09090909,17.2058824 9.75757576,18.5294118 C9.75757576,18.5294118 7.63636364,19.8529412 7.63636364,22.0588235 C7.63636364,22.0588235 7.21212121,22.5 7.63636364,23.8235294 Z" /> <path d="M16.1212121,2.64705882 C16.1212121,3.86533401 15.1715131,4.85294118 14,4.85294118 C12.8284869,4.85294118 11.8787879,3.86533401 11.8787879,2.64705882 C11.8787879,1.42878364 12.8284869,0.441176471 14,0.441176471 C15.1715131,0.441176471 16.1212121,1.42878364 16.1212121,2.64705882 Z" /> </g> <path d="M9.75757576,18.5294118 L18.2424242,18.5294118 M7.63636364,22.0588235 L20.3636364,22.0588235 M14,9.26470588 L14,13.6764706 M11.8787879,11.4705882 L16.1212121,11.4705882" /> </g> <g id="pc-wn" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 6.000000)" stroke="#000000"> <path d="M13.5757576,2.625 C22.4848485,3.5 27.5757576,9.625 27.1515152,28 L7.63636364,28 C7.63636364,20.125 16.1212121,22.3125 14.4242424,9.625" stroke-width="1.5" fill="#FFFFFF"/> <path d="M15.2727273,9.625 C15.5951515,12.17125 10.5636364,16.07375 8.48484848,17.5 C5.93939394,19.25 6.09212121,21.2975 4.24242424,21 C3.35830303,20.1775 5.43878788,18.34 4.24242424,18.375 C3.39393939,18.375 4.40363636,19.45125 3.39393939,20.125 C2.54545455,20.125 -0.00254545455,21 -1.90580876e-06,16.625 C-1.90580876e-06,14.875 5.09090909,6.125 5.09090909,6.125 C5.09090909,6.125 6.69454545,4.4625 6.78787879,3.0625 C6.16848485,2.19275 6.36363636,1.3125 6.36363636,0.4375 C7.21212121,-0.4375 8.90909091,2.625 8.90909091,2.625 L10.6060606,2.625 C10.6060606,2.625 11.2678788,0.882 12.7272727,0 C13.5757576,0 13.5757576,2.625 13.5757576,2.625" stroke-width="1.5" fill="#FFFFFF"/> <path d="M2.96969697,16.1875 C2.96969697,16.4291246 2.77975717,16.625 2.54545455,16.625 C2.31115192,16.625 2.12121212,16.4291246 2.12121212,16.1875 C2.12121212,15.9458754 2.31115192,15.75 2.54545455,15.75 C2.77975717,15.75 2.96969697,15.9458754 2.96969697,16.1875 Z" stroke-width="1.5" fill="#000000"/> <path d="M7.6363543,7.4375 C7.6363543,8.16235779 7.44641868,8.74997112 7.21212121,8.74997112 C6.97782375,8.74997112 6.78788812,8.16235779 6.78788812,7.4375 C6.78788812,6.71264221 6.97782375,6.12502888 7.21212121,6.12502888 C7.44641868,6.12502888 7.6363543,6.71264221 7.6363543,7.4375 L7.6363543,7.4375 Z" stroke-width="1.499967" fill="#000000" transform="translate(7.212121, 7.437500) rotate(30.000728) translate(-7.212121, -7.437500) "/> </g> <g id="pc-wr" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.000000, 8.000000)" stroke="#000000" stroke-width="1.5"> <polygon fill="#FFFFFF" points="0 26 22 26 22 23.4 0 23.4"/> <polygon fill="#FFFFFF" points="2.44444444 23.4 2.44444444 19.9333333 19.5555556 19.9333333 19.5555556 23.4"/> <polyline fill="#FFFFFF" points="1.62962963 4.33333333 1.62962963 0 4.88888889 0 4.88888889 1.73333333 8.96296296 1.73333333 8.96296296 0 13.037037 0 13.037037 1.73333333 17.1111111 1.73333333 17.1111111 0 20.3703704 0 20.3703704 4.33333333"/> <polyline fill="#FFFFFF" points="20.3703704 4.33333333 17.9259259 6.93333333 4.07407407 6.93333333 1.62962963 4.33333333"/> <polyline fill="#FFFFFF" points="17.9259259 6.93333333 17.9259259 17.7666667 4.07407407 17.7666667 4.07407407 6.93333333"/> <polyline fill="#FFFFFF" points="17.9259259 17.7666667 19.1481481 19.9333333 2.85185185 19.9333333 4.07407407 17.7666667"/> <line x1="1.62962963" y1="4.33333333" x2="20.3703704" y2="4.33333333" /> </g> <g id="pc-wp" transform="translate(10.000000, 9.000000)" fill="#FFFFFF" stroke="#000000" stroke-linecap="round" stroke-width="1.5"> <path d="M10,0 C8.15833333,0 6.66666667,1.50129032 6.66666667,3.35483871 C6.66666667,4.10129032 6.90833333,4.78903226 7.31666667,5.35096774 C5.69166667,6.29032258 4.58333333,8.04322581 4.58333333,10.0645161 C4.58333333,11.7670968 5.36666667,13.2851613 6.59166667,14.2832258 C4.09166667,15.1722581 0.416666667,18.9380645 0.416666667,25.5806452 L19.5833333,25.5806452 C19.5833333,18.9380645 15.9083333,15.1722581 13.4083333,14.2832258 C14.6333333,13.2851613 15.4166667,11.7670968 15.4166667,10.0645161 C15.4166667,8.04322581 14.3083333,6.29032258 12.6833333,5.35096774 C13.0916667,4.78903226 13.3333333,4.10129032 13.3333333,3.35483871 C13.3333333,1.50129032 11.8416667,0 10,0 Z" /> </g> <g id="pc-bk" stroke-linecap="round" stroke-linejoin="round" transform="translate(5.000000, 5.000000)" stroke-width="1.5"> <line x1="15" y1="4.96764706" x2="15" y2="0" stroke="#000000"/> <path d="M15,16.7647059 C15,16.7647059 18.8571429,10.1470588 17.5714286,7.5 C17.5714286,7.5 16.7142857,5.29411765 15,5.29411765 C13.2857143,5.29411765 12.4285714,7.5 12.4285714,7.5 C11.1428571,10.1470588 15,16.7647059 15,16.7647059" stroke="#000000" fill="#000000"/> <path d="M5.57142857,27.3529412 C10.2857143,30.4411765 18.8571429,30.4411765 23.5714286,27.3529412 L23.5714286,21.1764706 C23.5714286,21.1764706 31.2857143,17.2058824 28.7142857,11.9117647 C25.2857143,6.17647059 17.1428571,8.82352941 15,15.4411765 L15,18.5294118 L15,15.4411765 C12,8.82352941 3.85714286,6.17647059 1.28571429,11.9117647 C-1.28571429,17.2058824 5.57142857,20.7352941 5.57142857,20.7352941 L5.57142857,27.3529412 Z" stroke="#000000" fill="#000000"/> <line x1="12.8571429" y1="1.76470588" x2="17.1428571" y2="1.76470588" stroke="#000000"/> <path d="M23.1428571,20.7352941 C23.1428571,20.7352941 30.4285714,17.2058824 28.3114286,12.2205882 C24.9857143,7.05882353 17.1428571,10.5882353 15,16.3235294 L15.0085714,18.1764706 L15,16.3235294 C12.8571429,10.5882353 4.20514286,7.05882353 1.71171429,12.2205882 C-0.428571429,17.2058824 5.87142857,20.1617647 5.87142857,20.1617647" stroke="#FFFFFF"/> <path d="M5.57142857,21.1764706 C10.2857143,18.5294118 18.8571429,18.5294118 23.5714286,21.1764706 M5.57142857,24.2647059 C10.2857143,21.6176471 18.8571429,21.6176471 23.5714286,24.2647059 M5.57142857,27.3529412 C10.2857143,24.7058824 18.8571429,24.7058824 23.5714286,27.3529412" stroke="#FFFFFF"/> </g> <g id="pc-bq" stroke-linecap="round" stroke-linejoin="round" transform="translate(3.000000, 4.000000)"> <g fill="#000000"> <ellipse cx="2.61538462" cy="6.22222222" rx="2.3974359" ry="2.44444444"/> <ellipse cx="9.58974359" cy="3.55555556" rx="2.3974359" ry="2.44444444"/> <ellipse cx="17" cy="2.66666667" rx="2.3974359" ry="2.44444444"/> <ellipse cx="24.4102564" cy="3.55555556" rx="2.3974359" ry="2.44444444"/> <ellipse cx="31.3846154" cy="6.22222222" rx="2.3974359" ry="2.44444444"/> </g> <path d="M5.23076923,18.6666667 C12.6410256,17.3333333 23.5384615,17.3333333 28.7692308,18.6666667 L30.9487179,7.55555556 L24.4102564,17.7777778 L24.1487179,5.24444444 L19.6153846,17.3333333 L17,4.44444444 L14.3846154,17.3333333 L9.85128205,5.24444444 L9.58974359,17.7777778 L3.05128205,7.55555556 L5.23076923,18.6666667 Z" stroke="#000000" stroke-width="1.5" fill="#000000"/> <path d="M5.23076923,18.6666667 C5.23076923,20.4444444 6.53846154,20.4444444 7.41025641,22.2222222 C8.28205128,23.5555556 8.28205128,23.1111111 7.84615385,25.3333333 C6.53846154,26.2222222 6.53846154,27.5555556 6.53846154,27.5555556 C5.23076923,28.8888889 6.97435897,29.7777778 6.97435897,29.7777778 C12.6410256,30.6666667 21.3589744,30.6666667 27.025641,29.7777778 C27.025641,29.7777778 28.3333333,28.8888889 27.025641,27.5555556 C27.025641,27.5555556 27.4615385,26.2222222 26.1538462,25.3333333 C25.7179487,23.1111111 25.7179487,23.5555556 26.5897436,22.2222222 C27.4615385,20.4444444 28.7692308,20.4444444 28.7692308,18.6666667 C21.3589744,17.3333333 12.6410256,17.3333333 5.23076923,18.6666667 Z" stroke="#000000" stroke-width="1.5" fill="#000000"/> <path d="M6.97435897,29.7777778 C13.4672777,32.080866 20.5327223,32.080866 27.025641,29.7777778" stroke="#000000" stroke-width="1.5"/> <path d="M6.97435897,21.3333333 C13.4672777,19.0302452 20.5327223,19.0302452 27.025641,21.3333333" stroke="#FFFFFF" stroke-width="1.5"/> <line x1="8.28205128" y1="23.5555556" x2="25.7179487" y2="23.5555556" stroke="#FFFFFF" stroke-width="1.5"/> <path d="M7.41025641,26.2222222 C13.6372326,28.3241535 20.3627674,28.3241535 26.5897436,26.2222222" stroke="#FFFFFF" stroke-width="1.5"/> <path d="M6.53846154,28.8888889 C13.2948481,31.4031829 20.7051519,31.4031829 27.4615385,28.8888889" stroke="#FFFFFF" stroke-width="1.5"/> </g> <g id="pc-bb" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 5.000000)" stroke-width="1.5"> <g fill="#000000" stroke="#000000"> <path d="M2.54545455,27.3529412 C5.42181818,26.4970588 11.1236364,27.7323529 14,25.5882353 C16.8763636,27.7323529 22.5781818,26.4970588 25.4545455,27.3529412 C25.4545455,27.3529412 26.8545455,27.8294118 28,29.1176471 C27.4230303,29.9735294 26.6,29.9911765 25.4545455,29.5588235 C22.5781818,28.7029412 16.8763636,29.9647059 14,28.6764706 C11.1236364,29.9647059 5.42181818,28.7029412 2.54545455,29.5588235 C1.39660606,29.9911765 0.574424242,29.9735294 0,29.1176471 C1.14884848,27.4058824 2.54545455,27.3529412 2.54545455,27.3529412 Z" /> <path d="M7.63636364,23.8235294 C9.75757576,26.0294118 18.2424242,26.0294118 20.3636364,23.8235294 C20.7878788,22.5 20.3636364,22.0588235 20.3636364,22.0588235 C20.3636364,19.8529412 18.2424242,18.5294118 18.2424242,18.5294118 C22.9090909,17.2058824 23.3333333,8.38235294 14,4.85294118 C4.66666667,8.38235294 5.09090909,17.2058824 9.75757576,18.5294118 C9.75757576,18.5294118 7.63636364,19.8529412 7.63636364,22.0588235 C7.63636364,22.0588235 7.21212121,22.5 7.63636364,23.8235294 Z" /> <path d="M16.1212121,2.64705882 C16.1212121,3.86533401 15.1715131,4.85294118 14,4.85294118 C12.8284869,4.85294118 11.8787879,3.86533401 11.8787879,2.64705882 C11.8787879,1.42878364 12.8284869,0.441176471 14,0.441176471 C15.1715131,0.441176471 16.1212121,1.42878364 16.1212121,2.64705882 Z" /> </g> <path d="M9.75757576,18.5294118 L18.2424242,18.5294118 M7.63636364,22.0588235 L20.3636364,22.0588235 M14,9.26470588 L14,13.6764706 M11.8787879,11.4705882 L16.1212121,11.4705882" stroke="#FFFFFF"/> </g> <g id="pc-bn" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 6.000000)"> <path d="M13.5757576,2.63636364 C22.4848485,3.51515152 27.5757576,9.66666667 27.1515152,28.1212121 L7.63636364,28.1212121 C7.63636364,20.2121212 16.1212121,22.4090909 14.4242424,9.66666667" stroke="#000000" stroke-width="1.5" fill="#000000"/> <path d="M15.2727273,9.66666667 C15.5951515,12.2239394 10.5636364,16.1433333 8.48484848,17.5757576 C5.93939394,19.3333333 6.09212121,21.389697 4.24242424,21.0909091 C3.35830303,20.2648485 5.43878788,18.4193939 4.24242424,18.4545455 C3.39393939,18.4545455 4.40363636,19.5354545 3.39393939,20.2121212 C2.54545455,20.2121212 -0.00254545455,21.0909091 -1.90580876e-06,16.6969697 C-1.90580876e-06,14.9393939 5.09090909,6.15151515 5.09090909,6.15151515 C5.09090909,6.15151515 6.69454545,4.48181818 6.78787879,3.07575758 C6.16848485,2.20224242 6.36363636,1.31818182 6.36363636,0.439393939 C7.21212121,-0.439393939 8.90909091,2.63636364 8.90909091,2.63636364 L10.6060606,2.63636364 C10.6060606,2.63636364 11.2678788,0.885818182 12.7272727,0 C13.5757576,0 13.5757576,2.63636364 13.5757576,2.63636364" stroke="#000000" stroke-width="1.5" fill="#000000"/> <path d="M2.96969697,16.2575758 C2.96969697,16.5002463 2.77975717,16.6969697 2.54545455,16.6969697 C2.31115192,16.6969697 2.12121212,16.5002463 2.12121212,16.2575758 C2.12121212,16.0149052 2.31115192,15.8181818 2.54545455,15.8181818 C2.77975717,15.8181818 2.96969697,16.0149052 2.96969697,16.2575758 Z" stroke="#FFFFFF" stroke-width="1.5" fill="#FFFFFF"/> <path d="M7.6363543,7.46969697 C7.6363543,8.19769267 7.44641868,8.78784979 7.21212121,8.78784979 C6.97782375,8.78784979 6.78788812,8.19769267 6.78788812,7.46969697 C6.78788812,6.74170127 6.97782375,6.15154415 7.21212121,6.15154415 C7.44641868,6.15154415 7.6363543,6.74170127 7.6363543,7.46969697 L7.6363543,7.46969697 Z" stroke="#FFFFFF" stroke-width="1.499967" fill="#FFFFFF" transform="translate(7.212121, 7.469697) rotate(30.000728) translate(-7.212121, -7.469697) "/> <path d="M15.7393939,2.98787879 L15.3575758,4.26212121 L15.7818182,4.39393939 C18.4545455,5.27272727 20.5757576,6.58212121 22.4848485,10.3257576 C24.3939394,14.0693939 25.2424242,19.3860606 24.8181818,28.1212121 L24.7757576,28.5606061 L26.6848485,28.5606061 L26.7272727,28.1212121 C27.1515152,19.2806061 25.9806061,13.3136364 23.969697,9.36787879 C21.9587879,5.42212121 19.0569697,3.53272727 16.1721212,3.07575758 L15.7393939,2.98787879 Z" fill="#FFFFFF"/> </g> <g id="pc-br" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.000000, 8.000000)"> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="0 26 22 26 22 23.4 0 23.4"/> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="2.85185185 19.9333333 4.07407407 17.7666667 17.9259259 17.7666667 19.1481481 19.9333333"/> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="2.44444444 23.4 2.44444444 19.9333333 19.5555556 19.9333333 19.5555556 23.4"/> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="4.07407407 17.7666667 4.07407407 6.5 17.9259259 6.5 17.9259259 17.7666667"/> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="4.07407407 6.5 1.62962963 4.33333333 20.3703704 4.33333333 17.9259259 6.5"/> <polygon stroke="#000000" stroke-width="1.5" fill="#000000" points="1.62962963 4.33333333 1.62962963 0 4.88888889 0 4.88888889 1.73333333 8.96296296 1.73333333 8.96296296 0 13.037037 0 13.037037 1.73333333 17.1111111 1.73333333 17.1111111 0 20.3703704 0 20.3703704 4.33333333"/> <polyline stroke="#FFFFFF" points="2.44444444 22.9666667 19.5555556 22.9666667 19.5555556 22.9666667"/> <line x1="3.25925926" y1="19.5" x2="18.7407407" y2="19.5" stroke="#FFFFFF"/> <line x1="4.07407407" y1="17.7666667" x2="17.9259259" y2="17.7666667" stroke="#FFFFFF"/> <line x1="4.07407407" y1="6.5" x2="17.9259259" y2="6.5" stroke="#FFFFFF"/> <line x1="1.62962963" y1="4.33333333" x2="20.3703704" y2="4.33333333" stroke="#FFFFFF"/> </g> <g id="pc-bp" transform="translate(10.000000, 8.000000)" fill="#000000" stroke="#000000" stroke-linecap="round" stroke-width="1.5"> <path d="M10,0 C8.15833333,0 6.66666667,1.50129032 6.66666667,3.35483871 C6.66666667,4.10129032 6.90833333,4.78903226 7.31666667,5.35096774 C5.69166667,6.29032258 4.58333333,8.04322581 4.58333333,10.0645161 C4.58333333,11.7670968 5.36666667,13.2851613 6.59166667,14.2832258 C4.09166667,15.1722581 0.416666667,18.9380645 0.416666667,25.5806452 L19.5833333,25.5806452 C19.5833333,18.9380645 15.9083333,15.1722581 13.4083333,14.2832258 C14.6333333,13.2851613 15.4166667,11.7670968 15.4166667,10.0645161 C15.4166667,8.04322581 14.3083333,6.29032258 12.6833333,5.35096774 C13.0916667,4.78903226 13.3333333,4.10129032 13.3333333,3.35483871 C13.3333333,1.50129032 11.8416667,0 10,0 Z" /> </g> </defs></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="ps-p" d="M35.5 34A14.5 14.5 0 1 1 64.5 34A14.5 14.5 0 1 1 35.5 34ZM43 46H57C58 60 64 70 71 78H29C36 70 42 60 43 46ZM37 46H63A4 4 0 0 1 63 54H37A4 4 0 0 1 37 46ZM29 76H71C75 79 77 83 77 87C77 89.5 75.5 91 73 91H27C24.5 91 23 89.5 23 87C23 83 25 79 29 76Z"/><clipPath id="pk-p"><use href="#ps-p"/></clipPath><path id="ps-r" d="M25 16C25 14.5 26 13.5 27.5 13.5H36C37.5 13.5 38.5 14.5 38.5 16V21H44V16C44 14.5 45 13.5 46.5 13.5H53.5C55 13.5 56 14.5 56 16V21H61.5V16C61.5 14.5 62.5 13.5 64 13.5H72.5C74 13.5 75 14.5 75 16V32C75 36 71 39 67 40H33C29 39 25 36 25 32ZM34 38H66C66 54 68 66 73 78H27C32 66 34 54 34 38ZM27 76H73C77 79 80 83 80 87C80 89.5 78.5 91 76 91H24C21.5 91 20 89.5 20 87C20 83 23 79 27 76Z"/><clipPath id="pk-r"><use href="#ps-r"/></clipPath><path id="ps-b" d="M44 14A6 6 0 1 1 56 14A6 6 0 1 1 44 14ZM50 17C61 25 70 36 67 47C66 52 62 55 58 57H42C38 55 34 52 33 47C30 36 39 25 50 17ZM43 55H57C58 65 64 72 72 78H28C36 72 42 65 43 55ZM36 54H64A4 4 0 0 1 64 62H36A4 4 0 0 1 36 54ZM27 76H73C77 79 80 83 80 87C80 89.5 78.5 91 76 91H24C21.5 91 20 89.5 20 87C20 83 23 79 27 76Z"/><clipPath id="pk-b"><use href="#ps-b"/></clipPath><path id="ps-q" d="M7 31A6 6 0 1 1 19 31A6 6 0 1 1 7 31ZM25 20A6 6 0 1 1 37 20A6 6 0 1 1 25 20ZM43.5 15.5A6.5 6.5 0 1 1 56.5 15.5A6.5 6.5 0 1 1 43.5 15.5ZM63 20A6 6 0 1 1 75 20A6 6 0 1 1 63 20ZM81 31A6 6 0 1 1 93 31A6 6 0 1 1 81 31ZM13 33L27 48L31 22L42 45L50 18L58 45L69 22L73 48L87 33C85 49 78 60 74 68V79H26V68C22 60 15 49 13 33ZM27 76H73C77 79 80 83 80 87C80 89.5 78.5 91 76 91H24C21.5 91 20 89.5 20 87C20 83 23 79 27 76Z"/><clipPath id="pk-q"><use href="#ps-q"/></clipPath><path id="ps-k" d="M46 6.5C46 5.5 46.5 5 47.5 5H52.5C53.5 5 54 5.5 54 6.5V11H58.5C59.5 11 60 11.5 60 12.5V16.5C60 17.5 59.5 18 58.5 18H54V28H46V18H41.5C40.5 18 40 17.5 40 16.5V12.5C40 11.5 40.5 11 41.5 11H46ZM50 24C56 24 60 28 61 33C73 27 88 33 87 47C86 57 78 62 74 68V79H26V68C22 62 14 57 13 47C12 33 27 27 39 33C40 28 44 24 50 24ZM27 76H73C77 79 80 83 80 87C80 89.5 78.5 91 76 91H24C21.5 91 20 89.5 20 87C20 83 23 79 27 76Z"/><clipPath id="pk-k"><use href="#ps-k"/></clipPath><path id="ps-n" d="M28 79C27 66 36 60 44 52C46 50 47 48 47 46C42 50 37 50 33 53C30 56 28 60 23 59.5C17 59 13.5 53 15 48C17 42 22 38 25 32C27 27 29 24 33 21L32 12C32 10 34 9.5 35.5 10.5L46 17C66 18 78 36 78 60C78 67 76 73 74 79ZM27 76H73C77 79 80 83 80 87C80 89.5 78.5 91 76 91H24C21.5 91 20 89.5 20 87C20 83 23 79 27 76Z"/><clipPath id="pk-n"><use href="#ps-n"/></clipPath><g id="pc-wp"><use href="#ps-p" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-p" fill="#d2cec6" stroke="#8b867e" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-p)"><use href="#ps-p" fill="#d2cec6"/><use href="#ps-p" x="-5" y="-2" fill="#fbfaf7"/><path d="M37 46H63A4 4 0 0 1 63 54H37A4 4 0 0 1 37 46Z" fill="#fbfaf7" stroke="#aca79e" stroke-width="2"/><path d="M29 77.5H71" fill="none" stroke="#aca79e" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-wr"><use href="#ps-r" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-r" fill="#d2cec6" stroke="#8b867e" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-r)"><use href="#ps-r" fill="#d2cec6"/><use href="#ps-r" x="-5" y="-2" fill="#fbfaf7"/><path d="M33 40.5H67M27 77.5H73" fill="none" stroke="#aca79e" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-wb"><use href="#ps-b" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-b" fill="#d2cec6" stroke="#8b867e" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-b)"><use href="#ps-b" fill="#d2cec6"/><use href="#ps-b" x="-5" y="-2" fill="#fbfaf7"/><path d="M36 54H64A4 4 0 0 1 64 62H36A4 4 0 0 1 36 54Z" fill="#fbfaf7" stroke="#aca79e" stroke-width="2"/><path d="M27 77.5H73M55 29L47.5 41" fill="none" stroke="#aca79e" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-wq"><use href="#ps-q" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-q" fill="#d2cec6" stroke="#8b867e" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-q)"><use href="#ps-q" fill="#d2cec6"/><use href="#ps-q" x="-5" y="-2" fill="#fbfaf7"/><path d="M25.5 67C40 63 60 63 74.5 67M27 77.5H73" fill="none" stroke="#aca79e" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-wk"><use href="#ps-k" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-k" fill="#d2cec6" stroke="#8b867e" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-k)"><use href="#ps-k" fill="#d2cec6"/><use href="#ps-k" x="-5" y="-2" fill="#fbfaf7"/><path d="M50 62C49 48 45 40 39 33M50 62C51 48 55 40 61 33M25.5 67.5C40 63 60 63 74.5 67.5M27 77.5H73" fill="none" stroke="#aca79e" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-wn"><use href="#ps-n" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-n" fill="#d2cec6" stroke="#8b867e" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-n)"><use href="#ps-n" fill="#d2cec6"/><use href="#ps-n" x="-5" y="-2" fill="#fbfaf7"/><path d="M27 77.5H73M52 25C64 30 69 43 68 62" fill="none" stroke="#aca79e" stroke-width="2.6" stroke-linecap="round"/></g><circle cx="35" cy="32.5" r="3.2" fill="#6b665f"/><circle cx="21.5" cy="51" r="1.9" fill="#6b665f"/></g><g id="pc-bp"><use href="#ps-p" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-p" fill="#413e3b" stroke="#2b2927" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-p)"><use href="#ps-p" fill="#413e3b"/><use href="#ps-p" x="-5" y="-2" fill="#5b5753"/><path d="M37 46H63A4 4 0 0 1 63 54H37A4 4 0 0 1 37 46Z" fill="#5b5753" stroke="#2f2d2a" stroke-width="2"/><path d="M29 77.5H71" fill="none" stroke="#2f2d2a" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-br"><use href="#ps-r" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-r" fill="#413e3b" stroke="#2b2927" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-r)"><use href="#ps-r" fill="#413e3b"/><use href="#ps-r" x="-5" y="-2" fill="#5b5753"/><path d="M33 40.5H67M27 77.5H73" fill="none" stroke="#2f2d2a" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-bb"><use href="#ps-b" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-b" fill="#413e3b" stroke="#2b2927" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-b)"><use href="#ps-b" fill="#413e3b"/><use href="#ps-b" x="-5" y="-2" fill="#5b5753"/><path d="M36 54H64A4 4 0 0 1 64 62H36A4 4 0 0 1 36 54Z" fill="#5b5753" stroke="#2f2d2a" stroke-width="2"/><path d="M27 77.5H73M55 29L47.5 41" fill="none" stroke="#2f2d2a" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-bq"><use href="#ps-q" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-q" fill="#413e3b" stroke="#2b2927" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-q)"><use href="#ps-q" fill="#413e3b"/><use href="#ps-q" x="-5" y="-2" fill="#5b5753"/><path d="M25.5 67C40 63 60 63 74.5 67M27 77.5H73" fill="none" stroke="#2f2d2a" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-bk"><use href="#ps-k" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-k" fill="#413e3b" stroke="#2b2927" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-k)"><use href="#ps-k" fill="#413e3b"/><use href="#ps-k" x="-5" y="-2" fill="#5b5753"/><path d="M50 62C49 48 45 40 39 33M50 62C51 48 55 40 61 33M25.5 67.5C40 63 60 63 74.5 67.5M27 77.5H73" fill="none" stroke="#2f2d2a" stroke-width="2.6" stroke-linecap="round"/></g></g><g id="pc-bn"><use href="#ps-n" y="2.5" fill="#000" stroke="#000" stroke-width="3" opacity=".22"/><use href="#ps-n" fill="#413e3b" stroke="#2b2927" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#pk-n)"><use href="#ps-n" fill="#413e3b"/><use href="#ps-n" x="-5" y="-2" fill="#5b5753"/><path d="M27 77.5H73M52 25C64 30 69 43 68 62" fill="none" stroke="#2f2d2a" stroke-width="2.6" stroke-linecap="round"/></g><circle cx="35" cy="32.5" r="3.2" fill="#d9d5ce"/><circle cx="21.5" cy="51" r="1.9" fill="#d9d5ce"/></g></defs></svg>
 <header class="top"><h1><span class="logo">♞</span>Game Analysis</h1><button class="uchip" id="userChip">Sign in</button><span class="pill" id="engine">Loading engine…</span></header>
 <main class="layout">
   <section class="board-col">
@@ -208,15 +234,15 @@ details.more>summary::-webkit-details-marker{display:none}details.more>summary::
     </div>
     <div class="player" id="pBot"></div>
     <div class="controls">
-      <button id="bPrev" title="Previous (←)">◀</button>
-      <button id="bNext" title="Next (→)">▶</button>
+      <button id="bPrev" title="Previous (←)" aria-label="Previous move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="bNext" title="Next (→)" aria-label="Next move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <button id="bBest" title="Show the engine's best move as an arrow">Best move</button>
-      <button id="bFlip" title="Flip board (F)">⇅</button>
+      <button id="bFlip" title="Flip board (F)" aria-label="Flip board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v15M8 4L4.5 7.5M8 4l3.5 3.5M16 20V5M16 20l-3.5-3.5M16 20l3.5-3.5"/></svg></button>
     </div>
     <div id="coachMob" style="margin-top:12px"></div>
   </section>
   <aside class="side">
-    <nav class="tabs"><button id="t-import" class="act">Games</button><button id="t-review">Review</button><button id="t-train">Train</button></nav>
+    <nav class="tabs"><button id="t-import" class="act"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Games</button><button id="t-review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 4 3 5-7"/></svg>Review</button><button id="t-train"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></svg>Train</button></nav>
     <div class="panel" id="p-review"></div>
     <div class="panel" id="p-moves">
       <div id="coachDesk"></div>
@@ -257,13 +283,13 @@ details.more>summary::-webkit-details-marker{display:none}details.more>summary::
           <select id="depth"><option value="150">Fast (quicker, a bit less exact)</option><option value="400">Standard (recommended)</option><option value="1000">Deep</option><option value="2500">Maximum (slow)</option></select></div>
         <div style="flex:1;min-width:120px"><label class="small muted" for="theme">Board</label>
           <select id="theme"><option value="green">Green</option><option value="brown">Brown</option><option value="blue">Blue</option><option value="purple">Purple</option></select></div>
-        <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox" id="snd"> Move sounds</label>
+        <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox" id="snd"> Sounds</label>
       </div>
       <div id="shortcut"></div>
       </details>
       <h3 class="recentHead">Your reviews</h3>
       <div class="recent" id="recent"></div>
-      <details class="more"><summary>About</summary><p class="small muted" style="margin-top:14px">Engine: Stockfish 19 (Stockfish.js, GPLv3) running locally in your browser. Puzzles: Lichess puzzle database (CC0). Openings: chess-opening-info (ISC) and the gm2001 master-games book. Pieces: Cburnett (CC BY-SA 3.0) via cm-chessboard. Accuracy uses a win-probability model; the estimated game rating is a rough guide, not an official rating.</p></details>
+      <details class="more"><summary>About</summary><p class="small muted" style="margin-top:14px">Engine: Stockfish 19 (Stockfish.js, GPLv3) running locally in your browser. Puzzles: Lichess puzzle database (CC0). Openings: chess-opening-info (ISC) and the gm2001 master-games book. Pieces and sounds: made for this app. Accuracy uses a win-probability model; the estimated game rating is a rough guide, not an official rating.</p></details>
     </div>
   </aside>
 </main>
@@ -1804,8 +1830,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   'use strict';
   var C = ChessCore, R = Review, CL = R.CLASSES;
   var $ = function (id) { return document.getElementById(id); };
-  var GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-  function pieceSVG(p, cls) { var id = (C.colorOf(p) === 'w' ? 'w' : 'b') + p.toLowerCase(); return '<svg class="' + (cls || 'pcs') + '" viewBox="0 0 40 40"><use href="#pc-' + id + '"/></svg>'; }
+  function pieceSVG(p, cls) { var id = (C.colorOf(p) === 'w' ? 'w' : 'b') + p.toLowerCase(); return '<svg class="' + (cls || 'pcs') + '" viewBox="0 0 100 100"><use href="#pc-' + id + '"/></svg>'; }
   var VS = '︎';
   var SAMPLE = '[Event "Paris Opera"]\n[Site "Paris FRA"]\n[Date "1858.11.02"]\n[White "Paul Morphy"]\n[Black "Duke Karl / Count Isouard"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0';
   // Engines in order of preference. Stockfish 19 (NNUE, WebAssembly) ships with the page itself.
@@ -2504,7 +2529,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
 
   /* ---------------- Board ---------------- */
-  var boardEl, sqEls = [], drag = null;
+  var boardEl, sqEls = [], sqHTML = [], drag = null;
   function buildBoard() {
     boardEl = $('board');
     var g = document.createElement('div'); g.className = 'sqs'; g.id = 'sqs';
@@ -2533,13 +2558,21 @@ if (typeof module !== 'undefined') module.exports = Review;
     var inner = cls === 'book' ? '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zm-1 10.3C9.4 16 7.3 15.7 5 15.9V7c2.4-.1 4.4.3 6 1.3zm8-.9c-2.3-.2-4.4.1-6 .9V8.3c1.6-1 3.6-1.4 6-1.3z"/></svg>' : c.icon;
     return '<span class="ci ' + (extra || '') + '" style="background:' + c.color + '" title="' + c.label + '">' + inner + '</span>';
   }
+  // Whether the move just tried in a puzzle or a retry was right, shown on the board like a grade.
+  function tryMark() {
+    var st = '', M = S.pz, R0 = S.retry;
+    if (S.mode === 'pz') st = M.last && M.last.color === M.p.color ? M.state : '';
+    else if (S.mode === 'retry') st = R0 && R0.last && !R0.busy ? R0.state : '';
+    return st === 'ok' || st === 'good' ? { ok: true, color: '#81b64c' } : st === 'bad' ? { ok: false, color: '#fa412d' } : null;
+  }
   function renderBoard() {
     var pos = curPos(), last = curLastMove(), info = curInfo();
     if (S.mode === 'explore' && S.explore && S.explore.idx === 0) info = infoAt(S.explore.base);
     var legalTargets = {};
     if (S.selected != null) pos.moves().forEach(function (m) { if (m.from === S.selected) legalTargets[m.to] = m; });
     var checkSq = pos.inCheck() ? pos.kingSq(pos.turn) : -1;
-    var tintColor = info && info.cls ? hexA(CL[info.cls].color, .5) : 'rgba(255,236,94,.42)';
+    var tried = info && info.cls ? null : tryMark();
+    var tintColor = tried ? hexA(tried.color, .55) : info && info.cls ? hexA(CL[info.cls].color, .5) : 'rgba(255,255,51,.5)';
     for (var v = 0; v < 64; v++) {
       var s = visToSq(v), el = sqEls[v], p = pos.board[s];
       var light = ((s >> 3) + (s & 7)) % 2 === 1;
@@ -2548,22 +2581,34 @@ if (typeof module !== 'undefined') module.exports = Review;
       if (col === 0) html += '<span class="co r">' + ((s >> 3) + 1) + '</span>';
       if (row === 7) html += '<span class="co f">' + 'abcdefgh'[s & 7] + '</span>';
       if (p) html += pieceSVG(p);
+      if (tried && last && last.to === s) html += '<div class="badge" style="background:' + tried.color + '">' + (tried.ok ? '✓' : '✕') + '</div>';
       if (legalTargets[s]) html += p ? '<div class="ring"></div>' : '<div class="dot"></div>';
       if (info && info.cls && last && last.to === s) html += '<div class="badge" style="background:' + CL[info.cls].color + '">' + (info.cls === 'book' ? iconHTML('book').replace(/^<span[^>]*>|<\/span>$/g, '') : CL[info.cls].icon) + '</div>';
       el.className = 'sq ' + (light ? 'l' : 'd') + (S.selected === s || S.mode === 'pz' && S.pz.hint === s ? ' sel' : '') + (drag && drag.from === s && drag.moved ? ' drag-src' : '') + (checkSq === s ? ' chk' : '');
-      el.innerHTML = html;
+      if (sqHTML[v] !== html) { sqHTML[v] = html; el.innerHTML = html; }
     }
     renderArrows(info);
-    // slide the moved piece into place
     var an = S.anim; S.anim = null;
-    if (an && last && last.from === an.from && last.to === an.to && !(drag && drag.moved)) {
-      var pf = sqToVis(an.from), pt = sqToVis(an.to), el2 = sqEls[pt].querySelector('.pcs');
-      if (el2) {
-        el2.style.transition = 'none';
-        el2.style.transform = 'translate(' + ((pf & 7) - (pt & 7)) * 100 + '%,' + ((pf >> 3) - (pt >> 3)) * 100 + '%)';
-        el2.style.zIndex = 8;
-        requestAnimationFrame(function () { requestAnimationFrame(function () { el2.style.transition = 'transform .16s ease-out'; el2.style.transform = ''; }); });
-      }
+    if (an && !(drag && drag.moved)) slide(an, last);
+  }
+  // Slides the piece of a move that was just made, or taken back (back: true), into place.
+  function slide(m, last) {
+    var castle = m.piece && m.piece.toLowerCase() === 'k' && Math.abs(m.to - m.from) === 2, away = m.back ? m.to : m.from, home = m.back ? m.from : m.to;
+    if (!m.back && !(last && last.from === m.from && last.to === m.to)) return;
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    var steps = Math.max(Math.abs((away & 7) - (home & 7)), Math.abs((away >> 3) - (home >> 3))), ms = 130 + steps * 12;
+    function run(from, to) {
+      var a = sqToVis(from), b = sqToVis(to), el = sqEls[b].querySelector('.pcs'); if (!el || !el.animate) return;
+      el.animate([{ transform: 'translate(' + ((a & 7) - (b & 7)) * 100 + '%,' + ((a >> 3) - (b >> 3)) * 100 + '%)', zIndex: 8 }, { transform: 'none', zIndex: 8 }], { duration: ms, easing: 'cubic-bezier(.3,.1,.3,1)' });
+    }
+    run(away, home);
+    if (castle) { var row = m.from & 56, short = m.to > m.from, corner = row + (short ? 7 : 0), beside = row + (short ? 5 : 3); if (m.back) run(beside, corner); else run(corner, beside); }
+    // the taken piece stays until the other one lands on it
+    if (!m.back && m.captured && curPos().board[m.to]) {
+      var sq = sqEls[sqToVis(m.to)], g = document.createElement('div');
+      if (/e/.test(m.flags || '')) return;
+      g.className = 'gone'; g.innerHTML = pieceSVG(m.captured);
+      sq.appendChild(g); setTimeout(function () { g.remove(); }, ms * .75);
     }
   }
   function hexA(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
@@ -2603,7 +2648,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     var pos = curPos(), p = pos.board[s];
     if (S.selected != null && S.selected !== s) {
       var mv = pos.moves().filter(function (m) { return m.from === S.selected && m.to === s; });
-      if (mv.length) { e.preventDefault(); S.selected = null; tryMove(mv); return; }
+      if (mv.length) { e.preventDefault(); S.selected = null; S.tapped = true; tryMove(mv); return; }
     }
     if (p && C.colorOf(p) === pos.turn && canMove()) {
       e.preventDefault();
@@ -2619,7 +2664,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     if (!drag.moved) {
       drag.moved = true;
       var g = document.createElement('div');
-      g.className = 'ghost';
+      g.className = 'ghost' + (e.pointerType === 'touch' ? ' touch' : '');
       g.innerHTML = pieceSVG(drag.piece, 'pcg');
       var w = boardEl.getBoundingClientRect().width;
       g.style.width = g.style.height = (w / 8 * 1.08) + 'px';
@@ -2627,6 +2672,8 @@ if (typeof module !== 'undefined') module.exports = Review;
       renderBoard();
     }
     drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+    var over = sqFromPoint(e.clientX, e.clientY);
+    if (over !== drag.over) { markOver(over); drag.over = over; }
   }
   function onUp(e) {
     if (!drag) return;
@@ -2635,14 +2682,15 @@ if (typeof module !== 'undefined') module.exports = Review;
       var s = sqFromPoint(e.clientX, e.clientY);
       endDrag();
       var mv = curPos().moves().filter(function (m) { return m.from === d.from && m.to === s; });
-      if (mv.length) { S.selected = null; tryMove(mv); return; }
+      if (mv.length) { S.selected = null; S.tapped = false; tryMove(mv); return; }
       renderBoard();
     } else {
       endDrag();
       if (d.wasSel) { S.selected = null; renderBoard(); }
     }
   }
-  function endDrag() { if (drag && drag.ghost) drag.ghost.remove(); drag = null; }
+  function markOver(s) { boardEl.querySelectorAll('.over').forEach(function (x) { x.classList.remove('over'); }); if (s >= 0) sqEls[sqToVis(s)].classList.add('over'); }
+  function endDrag() { if (drag) markOver(-1); if (drag && drag.ghost) drag.ghost.remove(); drag = null; }
   function canMove() { return S.mode === 'pz' ? !(S.pz.busy || S.pz.solved) : S.mode === 'retry' ? !(S.retry && (S.retry.busy || S.retry.solved)) : true; }
   function tryMove(list) {
     if (list.length > 1 && list[0].promotion) {
@@ -2664,6 +2712,8 @@ if (typeof module !== 'undefined') module.exports = Review;
   function mkMove(pos, m) { return { san: pos.san(m), uci: m.uci, from: m.from, to: m.to, piece: m.piece, captured: m.captured, promotion: m.promotion, flags: m.flags, color: pos.turn }; }
   function userMove(m) {
     var pos = curPos();
+    if (S.tapped !== false) S.anim = m; // a dragged piece is already there
+    S.tapped = null;
     if (S.mode === 'retry') return retryMove(m);
     if (S.mode === 'pz') return pzMove(m);
     if (S.mode === 'game') {
@@ -2673,7 +2723,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       S.explore = { base: S.ply, positions: [pos], moves: [], idx: 0 };
     }
     var ex = S.explore; ex.demo = null;
-    if (ex.idx < ex.moves.length && ex.moves[ex.idx].uci === m.uci) { ex.idx++; afterNav(); return; }
+    if (ex.idx < ex.moves.length && ex.moves[ex.idx].uci === m.uci) { ex.idx++; soundFor(ex.moves[ex.idx - 1]); afterNav(); return; }
     ex.moves = ex.moves.slice(0, ex.idx); ex.positions = ex.positions.slice(0, ex.idx + 1);
     ex.moves.push(mkMove(ex.positions[ex.idx], m));
     soundFor(ex.moves[ex.moves.length - 1]);
@@ -2683,27 +2733,66 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
 
   /* ---------------- Sounds ---------------- */
-  var actx = null;
+  // All sounds are built here, so there are no files to load. A piece on wood is a short knock: a few
+  // tones that die out quickly, plus the click of the contact.
+  var actx = null, bufs = {};
+  var KNOCK = {
+    soft: { gain: .75, tones: [[196, .030, 1], [412, .022, .8], [905, .011, .45], [1730, .006, .25]], click: .35 },
+    hard: { gain: .95, tones: [[262, .026, .9], [618, .019, .9], [1390, .010, .6], [2650, .006, .4]], click: .8 }
+  };
+  // kind: list of [what, start in seconds, level]; a number is a bell-like note in Hz
+  var SOUNDS = {
+    move: [['soft', 0, 1]],
+    capture: [['hard', 0, 1], ['soft', .034, .7]],
+    castle: [['soft', 0, .9], ['soft', .105, 1]],
+    check: [['hard', 0, .8], [988, .015, .2]],
+    promote: [['soft', 0, .9], [659, .04, .16], [880, .11, .18]],
+    end: [['hard', 0, .9], [392, .05, .2], [523, .13, .2], [659, .21, .22]],
+    right: [[784, .09, .17], [1175, .18, .19]],
+    wrong: [[233, .10, .26], [185, .21, .26]]
+  };
+  function makeSound(parts, rate) {
+    var out = new Float32Array(Math.ceil(rate * .75)), seed = 7;
+    parts.forEach(function (p) {
+      var at = Math.floor(p[1] * rate), k = KNOCK[p[0]], i, t, v, low = 0;
+      for (i = 0; at + i < out.length; i++) {
+        t = i / rate;
+        if (k) {
+          v = 0; k.tones.forEach(function (n) { v += n[2] * Math.sin(6.2832 * n[0] * t) * Math.exp(-t / n[1]); });
+          seed = (seed * 16807) % 2147483647; low += .45 * (seed / 1073741823.5 - 1 - low);
+          v = (v * .42 + low * k.click * Math.exp(-t / .0025)) * k.gain * Math.min(1, t / .0006);
+        } else v = (Math.sin(6.2832 * p[0] * t) + .25 * Math.sin(12.5664 * p[0] * t)) * Math.exp(-t / .11) * Math.min(1, t / .004);
+        out[at + i] += v * p[2];
+      }
+    });
+    for (var j = 0; j < out.length; j++) out[j] = Math.tanh(out[j]) * Math.min(1, (out.length - j) / (rate * .02));
+    return out;
+  }
+  function audio() {
+    var A = window.AudioContext || window.webkitAudioContext;
+    if (!actx && A) actx = new A();
+    return actx;
+  }
+  // Phones allow sound only after a finished tap, so every tap makes sure that it is on.
+  function wakeAudio() { try { if (store('gr.sound') !== false && audio() && actx.state !== 'running') actx.resume(); } catch (e) { } }
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (n) { window.addEventListener(n, wakeAudio, true); });
   function sound(kind) {
     if (store('gr.sound') === false) return;
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
-      var t = actx.currentTime, len = kind === 'capture' ? 0.09 : 0.06;
-      var buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), d = buf.getChannelData(0);
-      for (var i = 0; i < d.length; i++) { var x = i / d.length; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, kind === 'capture' ? 3 : 6); }
-      var src = actx.createBufferSource(); src.buffer = buf;
-      var f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = kind === 'capture' ? 900 : 1500; f.Q.value = 1.2;
-      var g = actx.createGain(); g.gain.value = kind === 'capture' ? 0.9 : 0.7;
-      src.connect(f); f.connect(g); g.connect(actx.destination); src.start(t);
-      if (kind === 'check' || kind === 'end') {
-        var o = actx.createOscillator(), og = actx.createGain();
-        o.frequency.value = kind === 'end' ? 523 : 880; og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.12, t + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-        o.connect(og); og.connect(actx.destination); o.start(t); o.stop(t + 0.3);
-      }
+      var ctx = audio(), asked = Date.now(); if (!ctx) return;
+      var play = function () {
+        if (Date.now() - asked > 400) return; // too late to belong to the move
+        if (!bufs[kind]) { var d = makeSound(SOUNDS[kind], ctx.sampleRate); bufs[kind] = ctx.createBuffer(1, d.length, ctx.sampleRate); bufs[kind].getChannelData(0).set(d); }
+        var src = ctx.createBufferSource(); src.buffer = bufs[kind]; src.connect(ctx.destination); src.start();
+      };
+      if (ctx.state === 'running') play(); else ctx.resume().then(play, function () { });
     } catch (e) { }
   }
-  function soundFor(m) { if (!m) return; sound(/#/.test(m.san) ? 'end' : /\+/.test(m.san) ? 'check' : m.captured ? 'capture' : 'move'); }
+  // Without a move (one taken back) it is an ordinary move sound.
+  function soundFor(m) {
+    var san = m ? m.san : '';
+    sound(/#/.test(san) ? S.mode === 'pz' || S.mode === 'retry' ? 'check' : 'end' : /\+/.test(san) ? 'check' : /=/.test(san) ? 'promote' : /^O-O/.test(san) ? 'castle' : m && m.captured ? 'capture' : 'move');
+  }
   /* ---------------- Navigation ---------------- */
   function go(ply) {
     if (!S.game) return;
@@ -2713,20 +2802,23 @@ if (typeof module !== 'undefined') module.exports = Review;
     S.ply = Math.max(0, Math.min(S.game.moves.length, ply));
     afterNav();
   }
+  function undo(m) { return { from: m.from, to: m.to, piece: m.piece, back: true }; }
   function step(d) {
     if (S.mode === 'explore' && S.explore && S.explore.demo) { lessonStep(S.lesson.i + d); return; }
     if (S.mode === 'explore' && S.explore) {
       var ni = S.explore.idx + d;
       if (ni < 0) { go(S.explore.base - 1); return; }
       if (ni > S.explore.moves.length) return;
-      if (d === 1 && S.explore.moves[ni - 1]) S.anim = { from: S.explore.moves[ni - 1].from, to: S.explore.moves[ni - 1].to };
+      var em = S.explore.moves[d === 1 ? ni - 1 : ni];
+      if (em) { S.anim = d === 1 ? em : undo(em); soundFor(d === 1 ? em : null); }
       S.explore.idx = ni; afterNav(); return;
     }
     if (S.mode === 'retry' || S.mode === 'pz') return;
     var was = S.ply, nm = S.game && S.game.moves[S.ply];
-    if (d === 1 && nm) S.anim = { from: nm.from, to: nm.to };
+    if (d === -1) nm = S.game && S.game.moves[S.ply - 1];
+    if (nm) S.anim = d === 1 ? nm : undo(nm);
     go(S.ply + d);
-    if (S.ply === was + 1) soundFor(S.game.moves[S.ply - 1]);
+    if (S.ply !== was) soundFor(d === 1 ? nm : null);
   }
   function afterNav() {
     S.selected = null;
@@ -2777,18 +2869,18 @@ if (typeof module !== 'undefined') module.exports = Review;
     var R0 = S.retry, before = S.evals[R0.ply - 1], c = R0.pos.turn;
     var base = R0.pos;
     var mv = mkMove(base, m);
-    R0.pos = base.after(m); R0.last = mv; R0.tries++;
+    R0.pos = base.after(m); R0.last = mv; R0.tries++; soundFor(mv);
     var bestWp = R.wpFor(before, c);
     var known = before.lines.filter(function (l) { return l.uci === m.uci; })[0];
     function verdict(wp) {
       var loss = Math.max(0, bestWp - wp);
       if (loss < 5) {
-        R0.state = 'ok'; R0.solved = true;
+        R0.state = 'ok'; R0.solved = true; sound('right');
         R0.msg = (m.uci === before.lines[0].uci ? 'Correct! That is the best move.' : 'Good find! That also works.') + ' ' + R.describeMove({ moves: [mv], positions: [base, R0.pos] }, 1).join(' ');
       } else {
-        R0.state = 'bad';
+        R0.state = 'bad'; sound('wrong');
         R0.msg = 'Not that one (' + (loss < 10 ? 'inaccuracy' : loss < 20 ? 'mistake' : 'blunder') + '). Try again!';
-        setTimeout(function () { if (S.retry === R0 && !R0.solved) { R0.pos = base; R0.last = null; renderBoard(); } }, 1100);
+        setTimeout(function () { if (S.retry === R0 && !R0.solved) { S.anim = undo(mv); R0.pos = base; R0.last = null; renderBoard(); } }, 1100);
       }
       R0.busy = false;
       renderAll();
@@ -2810,7 +2902,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     var R0 = S.retry; if (!R0) return;
     var before = S.evals[R0.ply - 1], b = before.lines[0];
     var base = S.game.positions[R0.ply - 1], m = C.uciToMove(base, b.uci);
-    R0.pos = base.after(m); R0.last = mkMove(base, m); R0.solved = true; R0.state = 'ok'; R0.reveal = true;
+    R0.pos = base.after(m); R0.last = mkMove(base, m); R0.solved = true; R0.state = 'ok'; R0.reveal = true; S.anim = R0.last; soundFor(R0.last);
     R0.msg = 'The best move was ' + R.moveWords(base, b.uci) + '. ' + R.describeMove({ moves: [R0.last], positions: [base, R0.pos] }, 1).join(' ');
     renderAll();
   }
@@ -2856,7 +2948,7 @@ if (typeof module !== 'undefined') module.exports = Review;
         for (var i = S.ply; i >= 1; i--) { var m = g.moves[i - 1]; if (m.color === c && m.clock != null) { clock = R.fmtTime(m.clock); break; } }
       }
       var diff = c === 'w' ? mw - mb : mb - mw;
-      return '<div class="av ' + c + '"></div><div class="nm">' + esc(name) + (elo ? ' <span class="rt">(' + esc(elo) + ')</span>' : '') + '</div><div class="cap">' + capturedHTML(pos, c) + '</div>' + (diff > 0 ? '<span class="adv">+' + diff + '</span>' : '') + '<div class="clk">' + clock + '</div>';
+      return '<div class="av">' + pieceSVG(c === 'w' ? 'P' : 'p') + '</div><div class="nm">' + esc(name) + (elo ? ' <span class="rt">(' + esc(elo) + ')</span>' : '') + '</div><div class="cap">' + (S.mode === 'pz' && S.pz.p.x ? '' : capturedHTML(pos, c)) + '</div>' + (diff > 0 ? '<span class="adv">+' + diff + '</span>' : '') + '<div class="clk">' + clock + '</div>';
     }
     $('pTop').innerHTML = bar(S.flipped ? 'w' : 'b');
     $('pBot').innerHTML = bar(S.flipped ? 'b' : 'w');
@@ -2959,7 +3051,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     var L = S.lesson, st = L.steps[i]; if (!st) return;
     var ex = L.lines[st.line], m = ex.moves[st.n - 1], fresh = S.explore !== ex || ex.idx < st.n;
     L.i = i; ex.idx = st.n; ex.demo = true;
-    if (fresh) S.anim = { from: m.from, to: m.to };
+    if (fresh) S.anim = m;
     S.mode = 'explore'; S.explore = ex;
     afterNav(); if (fresh) soundFor(m);
     showBoard();
@@ -2999,7 +3091,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function goKey(ply) {
     if (S.mode === 'retry') exitRetry();
     switchTab('moves');
-    var m = S.game.moves[ply - 1]; S.anim = { from: m.from, to: m.to };
+    var m = S.game.moves[ply - 1]; S.anim = m;
     go(ply); soundFor(m);
     showBoard();
   }
@@ -3024,6 +3116,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     var p = pos;
     l.pv.slice(0, 10).forEach(function (u) { var m = C.uciToMove(p, u); if (!m) return; ex.moves.push(mkMove(p, m)); p = p.after(m); ex.positions.push(p); });
     ex.idx = Math.min(ex.idx + 1, ex.moves.length);
+    S.anim = ex.moves[ex.idx - 1]; soundFor(S.anim);
     afterNav();
   }
   function renderCoach() {
@@ -3621,7 +3714,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function rushTime(run) { if (!run.until) return 'Survival'; var s = Math.max(0, Math.ceil((run.until - Date.now()) / 1000)), r = s % 60; return Math.floor(s / 60) + ':' + (r < 10 ? '0' : '') + r; }
   function endRush(run) {
     if (run.over) return;
-    run.over = true; run.stop(); endDrag();
+    run.over = true; run.stop(); endDrag(); sound('end');
     var u = Pz.me(), was = u.rush[run.min] || 0;
     if (run.score > was) { u.rush[run.min] = run.score; Pz.save(u); }
     run.msg = (run.bad >= 3 ? 'Three mistakes.' : 'Time is up.') + ' You solved ' + run.score + '.' + (run.score > was ? ' New best!' : ' Your best is ' + was + '.');
@@ -3649,7 +3742,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function pzPlay(M, uci) {
     var m = C.uciToMove(M.home, uci);
     M.last = M.homeLast = mkMove(M.home, m); M.pos = M.home = M.home.after(m); M.hint = null; S.selected = null;
-    S.anim = { from: m.from, to: m.to }; soundFor(M.last);
+    S.anim = M.last; soundFor(M.last);
   }
   function pzScore(M, ok) { if (M.scored) return; M.scored = true; M.ok = ok; M.run.done(M, ok); }
   function exitPz() { if (S.pz && S.pz.run.stop) S.pz.run.stop(); S.mode = 'game'; S.pz = null; S.selected = null; S.flipped = S.persp === 'b'; }
@@ -3674,7 +3767,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     if (m.uci === p.line[M.k] || mate) { // any mate counts, also a quicker one
       M.last = M.homeLast = mkMove(M.home, m); M.pos = M.home = after; M.k++; soundFor(M.last);
       if (mate || M.k >= p.line.length) {
-        pzScore(M, true);
+        pzScore(M, true); sound('right');
         pzDone(M, M.ok ? 'Correct! ' + M.last.san + (mate ? ' is mate.' : ' was the move.') : 'That is it: ' + M.last.san + '.');
         if (run.kind === 'rush') { M.busy = true; pzLater(M, 350, function () { startPz(run); }); }
       } else {
@@ -3682,11 +3775,11 @@ if (typeof module !== 'undefined') module.exports = Review;
         pzLater(M, run.kind === 'rush' ? 250 : 500, function () { pzPlay(M, p.line[M.k++]); M.busy = false; renderAll(); });
       }
     } else {
-      M.last = mkMove(M.home, m); M.pos = after; M.busy = true; M.state = 'bad'; soundFor(M.last);
+      M.last = mkMove(M.home, m); M.pos = after; M.busy = true; M.state = 'bad'; soundFor(M.last); sound('wrong');
       pzScore(M, false);
       M.msg = (left === 1 && (p.mate || p.x.cats.indexOf('mate1') >= 0) ? notMate(M.last.san, after) : M.last.san + ' is not the move.') + ' Try again!';
       if (run.kind === 'rush') { M.msg = M.last.san + ' was wrong.'; pzLater(M, 800, function () { if (run.bad >= 3) endRush(run); else startPz(run); }); }
-      else pzLater(M, 1300, function () { M.busy = false; M.pos = M.home; M.last = M.homeLast; renderBoard(); renderPlayers(); });
+      else pzLater(M, 1300, function () { M.busy = false; S.anim = undo(M.last); M.pos = M.home; M.last = M.homeLast; renderBoard(); renderPlayers(); });
     }
     renderAll();
   }
@@ -4013,7 +4106,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     S.depth = +$('depth').value;
     $('depth').onchange = function () { S.depth = +$('depth').value; store('gr.depth', S.depth); };
     $('pgn').addEventListener('paste', function () { setTimeout(function () { var v = $('pgn').value; if (splitGames(v).length > 1 || /\]\s*\n/.test(v) && /\d\.\s*\S/.test(v)) $('bAnalyze').click(); }, 50); });
-    var THEMES = { green: ['#ebe7d3', '#7a9a5a'], brown: ['#f0d9b5', '#b58863'], blue: ['#dee3e6', '#8ca2ad'], purple: ['#efeaf6', '#9b86bd'] };
+    var THEMES = { green: ['#ebecd0', '#739552'], brown: ['#f0d9b5', '#b58863'], blue: ['#dee3e6', '#8ca2ad'], purple: ['#efeaf6', '#9b86bd'] };
     function applyTheme(t) { var c = THEMES[t] || THEMES.green; document.documentElement.style.setProperty('--light', c[0]); document.documentElement.style.setProperty('--dark', c[1]); }
     var th = store('gr.theme') || 'green'; $('theme').value = th; applyTheme(th);
     $('theme').onchange = function () { store('gr.theme', $('theme').value); applyTheme($('theme').value); };
