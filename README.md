@@ -21,6 +21,7 @@ Then open http://localhost:8000. There is no build step.
 - `openings.json`: named openings
 - `book.json`: opening book of master games
 - `puzzles.json`: about 20,000 puzzles with rating and category
+- `manifest.webmanifest`, `icons/`: name and icon when the app is put on a home screen
 - `sync_games.py`: fetches new games from the chess.com API as JSON. The page does not use it.
 
 ## Third-party parts
@@ -29,4 +30,4 @@ Then open http://localhost:8000. There is no build step.
 - Puzzles: a selection from the [Lichess puzzle database](https://database.lichess.org) (CC0)
 - Openings: chess-opening-info (ISC)
 - Opening book: gm2001
-- Pieces: Cburnett (CC BY-SA 3.0), via cm-chessboard
+- Pieces and sounds: made for this app; the pieces are SVG in `index.html`, the sounds are built in the browser
