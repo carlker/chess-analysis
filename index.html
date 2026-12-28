@@ -1074,10 +1074,28 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (!defended) return v;
     return minA >= 100 ? 0 : Math.max(0, v - minA);
   }
-  function isSacrifice(before, move, after, afterEval, second, minNet) {
+  // does the line take a piece (not just pawns) that was not already on offer?
+  function losesNewPiece(pos, c, ucis, maxPly, oldOffer) {
+    var p = pos.clone();
+    for (var i = 0; i < ucis.length && i < maxPly; i++) {
+      var m = C.uciToMove(p, ucis[i]); if (!m) break;
+      if (m.color !== c && m.captured && C.VAL[m.captured.toLowerCase()] >= 3 && !oldOffer(m.to)) return true;
+      p.play(m);
+    }
+    return false;
+  }
+  // earlier: the position before this player's previous move; prevMove: the opponent's move in between
+  function isSacrifice(before, move, after, afterEval, second, minNet, earlier, prevMove) {
     var c = move.color, base = matBal(before, c);
     minNet = minNet || 2;
     if (move.promotion) return false;
+    // taking back is never a sacrifice
+    if (move.captured && prevMove && prevMove.captured && prevMove.to === move.to) return false;
+    var reply = afterEval && afterEval.lines && afterEval.lines[0] && C.uciToMove(after, afterEval.lines[0].uci);
+    // the moved piece itself is what the opponent should take: always a new offer
+    var offersMoved = !!reply && reply.to === move.to && C.VAL[move.piece.toLowerCase()] >= 3;
+    // a piece that already hung a move ago was offered then, and leaving it there is not a new sacrifice
+    function oldOffer(sq) { return !!earlier && sq !== move.to && earlier.board[sq] === before.board[sq] && netLossAt(earlier, sq, c) > 0 && netLossAt(before, sq, c) > 0; }
     var capVal = move.captured ? C.VAL[move.captured.toLowerCase()] : 0;
     var hbI = before.hanging(c), hb = hbI.value, ha = after.hanging(c);
     // could the material have been kept with the next-best move?
@@ -1091,7 +1109,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     // a: the move puts a piece en prise (or leaves a bigger one en prise than before)
     if (ha.value >= 3 && ha.value > hb && ha.value - capVal >= 2 && netLossAt(after, ha.sq, c) - capVal >= minNet) return true;
     // b: an attacked piece is deliberately left hanging although it could have been saved
-    if (hb >= 3 && ha.value >= 3 && ha.sq === hbI.sq && move.from !== hbI.sq && secondKeeps && !after.inCheck() && netLossAt(after, ha.sq, c) >= minNet) return true;
+    if (hb >= 3 && ha.value >= 3 && ha.sq === hbI.sq && move.from !== hbI.sq && secondKeeps && !after.inCheck() && netLossAt(after, ha.sq, c) - capVal >= minNet && (offersMoved || !oldOffer(ha.sq))) return true;
     // c: the engine's main line really wins material from us, and that loss was avoidable
     if (afterEval && afterEval.lines && afterEval.lines[0]) {
       var bal = lineBalance(after, c, afterEval.lines[0].pv, 5), checkpoints = [];
@@ -1099,7 +1117,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       if (bal.length > 4) checkpoints.push(bal[4]);
       if (!checkpoints.length && bal.length > 1) checkpoints.push(bal[1]);
       var gaveUp = checkpoints.length && Math.max.apply(null, checkpoints) <= base - 2;
-      if (gaveUp && (hb < 3 || secondKeeps)) return true;
+      if (gaveUp && (hb < 3 || secondKeeps) && (offersMoved || losesNewPiece(after, c, afterEval.lines[0].pv, 5, oldOffer))) return true;
     }
     return false;
   }
@@ -1175,7 +1193,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         var trulyBest = best && best.uci === mv.uci;
         var secondW = second ? wpK(second, c, K) : null;
         var notWinningAnyway = secondW != null ? secondW < 90 : wb < 90;
-        if (wa >= 45 && notWinningAnyway && (trulyBest || loss < CFG.excellent) && isSacrifice(posB, mv, posA, after, second, elo >= 1800 ? 3 : 2)) cls = 'brilliant';
+        if (wa >= 45 && notWinningAnyway && (trulyBest || loss < CFG.excellent) && isSacrifice(posB, mv, posA, after, second, elo >= 1800 ? 3 : 2, pos[i - 3], moves[i - 2])) cls = 'brilliant';
         else if (second && cls === 'best') {
           var bestW = wpK(best, c, K), gap = bestW - secondW;
           var prevMv = moves[i - 2];
@@ -2366,11 +2384,12 @@ if (typeof module !== 'undefined') module.exports = Review;
     return o;
   }
   function gameKey(h) { return h.Link || [h.White, h.Black, h.UTCDate || h.Date, h.UTCTime || h.EndTime || '', h.Result].join('|'); }
+  function gradeCounts(side) { return ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'].map(function (k) { return side.counts[k]; }); }
   function reviewMeta(g) {
     var h = g.headers;
     return { player: myName(), key: gameKey(h), t: Date.now(), white: h.White || 'White', black: h.Black || 'Black', whiteElo: h.WhiteElo || '', blackElo: h.BlackElo || '', result: g.result, date: h.UTCDate || h.Date || '', tc: h.TimeControl || '', opening: S.cl.book.name || '', depth: S.depth, engine: Engine.name, accW: S.sum.w.accuracy, accB: S.sum.b.accuracy, ratW: S.sum.w.rating, ratB: S.sum.b.rating, marks: Object.keys(S.cmp || {}).length,
-      cW: ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'].map(function (k) { return S.sum.w.counts[k]; }),
-      cB: ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'].map(function (k) { return S.sum.b.counts[k]; }),
+      cW: gradeCounts(S.sum.w),
+      cB: gradeCounts(S.sum.b),
       pW: phaseErr('w'), pB: phaseErr('b') };
   }
   function saveCmp() {
@@ -2398,15 +2417,15 @@ if (typeof module !== 'undefined') module.exports = Review;
     };
     return 'GRCMP2 ' + JSON.stringify(data);
   }
-  // Reviews saved before the accuracy was fitted to chess.com get their numbers recalculated once.
-  var ACC_VERSION = 3;
+  // Reviews saved before the latest change to the accuracy or the move grades get their numbers recalculated once.
+  var ACC_VERSION = 4;
   function updateSaved() {
     var todo = Saved.list.filter(function (x) { return x.accV !== ACC_VERSION && x.pgn && x.evals; });
     if (!todo.length) return;
     (function some() {
       var part = todo.splice(0, 5);
       part.forEach(function (x) {
-        try { var g = C.parsePGN(x.pgn), sum = R.summarize(g, R.classify(g, x.evals)); x.accW = sum.w.accuracy; x.accB = sum.b.accuracy; x.ratW = sum.w.rating; x.ratB = sum.b.rating; } catch (e) { }
+        try { var g = C.parsePGN(x.pgn), sum = R.summarize(g, R.classify(g, x.evals)); x.accW = sum.w.accuracy; x.accB = sum.b.accuracy; x.ratW = sum.w.rating; x.ratB = sum.b.rating; x.cW = gradeCounts(sum.w); x.cB = gradeCounts(sum.b); } catch (e) { }
         x.accV = ACC_VERSION;
       });
       Saved.write(part);
@@ -3294,7 +3313,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       html += '<h3>Time per move</h3><div class="card" style="padding:8px"><svg class="tchart" viewBox="0 0 ' + Wt + ' ' + Ht + '" preserveAspectRatio="none" style="width:100%;height:80px;display:block"><line x1="0" x2="' + Wt + '" y1="' + Ht / 2 + '" y2="' + Ht / 2 + '" stroke="#555" stroke-width="0.5"/>' + bars + '</svg>' +
         '<div class="row small muted" style="justify-content:space-between;margin-top:4px"><span>White used ' + R.fmtTime(tw) + '</span><span>Black used ' + R.fmtTime(tb) + '</span></div><div class="small muted">Colored bars are mistakes, misses and blunders.</div></div>';
     }
-    var DEF = { brilliant: 'A good piece sacrifice: the best or nearly best move, you are not worse after it, and you were not already completely winning.', great: 'A critical move: the only good move, or one that turns the evaluation (losing → equal, equal → winning).', best: 'The engine\'s top move.', excellent: 'Loses almost nothing (under 2% winning chance).', good: 'Loses a little (2–5%).', book: 'A known opening move from theory or master games.', inaccuracy: 'Loses 5–10% winning chance.', mistake: 'Loses 10–25% winning chance.', miss: 'Your opponent erred and you had a winning chance, but this move lets it slip.', blunder: 'A serious error: loses 25% or more winning chance, or allows mate.' };
+    var DEF = { brilliant: 'A new, good piece sacrifice: the best or nearly best move, you are not worse after it, and you were not already completely winning.', great: 'A critical move: the only good move, or one that turns the evaluation (losing → equal, equal → winning).', best: 'The engine\'s top move.', excellent: 'Loses almost nothing (under 2% winning chance).', good: 'Loses a little (2–5%).', book: 'A known opening move from theory or master games.', inaccuracy: 'Loses 5–10% winning chance.', mistake: 'Loses 10–25% winning chance.', miss: 'Your opponent erred and you had a winning chance, but this move lets it slip.', blunder: 'A serious error: loses 25% or more winning chance, or allows mate.' };
     html += '<details class="defs"><summary class="small">What do the icons mean?</summary>' + R.ORDER.map(function (k) { return '<div class="small" style="display:flex;gap:8px;margin:6px 0">' + iconHTML(k) + '<span><b>' + CL[k].label + '</b> — ' + DEF[k] + '</span></div>'; }).join('') + '<div class="small muted">Thresholds follow chess.com\'s expected-points model, tuned against your own games.</div></details>';
     html += '<h3>Game phases</h3><div class="phase"><div></div><div class="muted small" style="text-align:center">White</div><div class="muted small" style="text-align:center">Black</div>';
     ['opening', 'middlegame', 'endgame'].forEach(function (p) {
