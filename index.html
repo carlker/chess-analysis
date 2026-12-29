@@ -816,7 +816,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     blunder: { label: 'Blunder', color: '#fa412d', icon: '??', nag: '??' }
   };
   // thresholds in win-chance points lost (0-100 scale); tuned against chess.com reviews
-  var CFG = { excellent: 2, good: 5, inaccuracy: 10, mistake: 25, greatGap: 9, missSlack: 6, missMin: 5, winning: 70, ratingScale: true, kScale: 1.5, bookMinShare: 0.02 };
+  var CFG = { excellent: 2, good: 5, inaccuracy: 10, mistake: 25, greatGap: 9, missSlack: 8, missMin: 5, winning: 70, ratingScale: true, kScale: 1.5, bookMinShare: 0.02 };
   var ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 
   var OPENINGS = [
@@ -1065,6 +1065,13 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     return res;
   }
 
+  // would the best line have come out at least two points of material ahead of what was played?
+  function missedMaterial(pos, c, best, played, reply) {
+    if (!best || !reply) return false;
+    var a = lineBalance(pos, c, best.pv, 6), b = lineBalance(pos, c, [played].concat(reply.pv), 6), n = Math.min(a.length, b.length) - 1;
+    return a[n] - a[0] >= 2 && a[n] - b[n] >= 2;
+  }
+
   function netLossAt(pos, sq, c) {
     var p = pos.board[sq]; if (!p) return 0;
     var v = C.VAL[p.toLowerCase()], opp = c === 'w' ? 'b' : 'w';
@@ -1227,6 +1234,10 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
           }
         }
       }
+      // Also a Miss: the opponent erred, there was a win or material to take, and the move only hands that back.
+      // The player stands about as well as before the opponent's error, so nothing of their own was damaged.
+      if (oppErred && (cls === 'mistake' || cls === 'blunder') && !info.reasons.allowsMate && !info.reasons.hangs &&
+        wa >= 100 - CFG.winning && wa >= 100 - prevInfo.wpBefore - CFG.missSlack && (wb >= CFG.winning || (wb >= 50 && missedMaterial(pos[i - 1], c, best, mv.uci, ob)))) info.cls = 'miss';
       out.push(info);
       // an error that the opponent's very next move handed back: big on its own, but it did not change the game
       if (prevInfo && prevInfo.loss >= CFG.inaccuracy && loss >= CFG.inaccuracy && loss >= prevInfo.loss / 2) prevInfo.givenBack = moveLabel(info);
@@ -2418,7 +2429,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     return 'GRCMP2 ' + JSON.stringify(data);
   }
   // Reviews saved before the latest change to the accuracy or the move grades get their numbers recalculated once.
-  var ACC_VERSION = 4;
+  var ACC_VERSION = 5;
   function updateSaved() {
     var todo = Saved.list.filter(function (x) { return x.accV !== ACC_VERSION && x.pgn && x.evals; });
     if (!todo.length) return;
@@ -3313,7 +3324,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       html += '<h3>Time per move</h3><div class="card" style="padding:8px"><svg class="tchart" viewBox="0 0 ' + Wt + ' ' + Ht + '" preserveAspectRatio="none" style="width:100%;height:80px;display:block"><line x1="0" x2="' + Wt + '" y1="' + Ht / 2 + '" y2="' + Ht / 2 + '" stroke="#555" stroke-width="0.5"/>' + bars + '</svg>' +
         '<div class="row small muted" style="justify-content:space-between;margin-top:4px"><span>White used ' + R.fmtTime(tw) + '</span><span>Black used ' + R.fmtTime(tb) + '</span></div><div class="small muted">Colored bars are mistakes, misses and blunders.</div></div>';
     }
-    var DEF = { brilliant: 'A new, good piece sacrifice: the best or nearly best move, you are not worse after it, and you were not already completely winning.', great: 'A critical move: the only good move, or one that turns the evaluation (losing → equal, equal → winning).', best: 'The engine\'s top move.', excellent: 'Loses almost nothing (under 2% winning chance).', good: 'Loses a little (2–5%).', book: 'A known opening move from theory or master games.', inaccuracy: 'Loses 5–10% winning chance.', mistake: 'Loses 10–25% winning chance.', miss: 'Your opponent erred and you had a winning chance, but this move lets it slip.', blunder: 'A serious error: loses 25% or more winning chance, or allows mate.' };
+    var DEF = { brilliant: 'A new, good piece sacrifice: the best or nearly best move, you are not worse after it, and you were not already completely winning.', great: 'A critical move: the only good move, or one that turns the evaluation (losing → equal, equal → winning).', best: 'The engine\'s top move.', excellent: 'Loses almost nothing (under 2% winning chance).', good: 'Loses a little (2–5%).', book: 'A known opening move from theory or master games.', inaccuracy: 'Loses 5–10% winning chance.', mistake: 'Loses 10–25% winning chance.', miss: 'Your opponent erred and you could have won material or the game, but this move lets the chance slip. Your own position is not the problem, which is what sets it apart from a mistake.', blunder: 'A serious error: loses 25% or more winning chance, or allows mate.' };
     html += '<details class="defs"><summary class="small">What do the icons mean?</summary>' + R.ORDER.map(function (k) { return '<div class="small" style="display:flex;gap:8px;margin:6px 0">' + iconHTML(k) + '<span><b>' + CL[k].label + '</b> — ' + DEF[k] + '</span></div>'; }).join('') + '<div class="small muted">Thresholds follow chess.com\'s expected-points model, tuned against your own games.</div></details>';
     html += '<h3>Game phases</h3><div class="phase"><div></div><div class="muted small" style="text-align:center">White</div><div class="muted small" style="text-align:center">Black</div>';
     ['opening', 'middlegame', 'endgame'].forEach(function (p) {
