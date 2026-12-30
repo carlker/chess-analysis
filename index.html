@@ -205,6 +205,15 @@ button,summary,.tabs,.controls{user-select:none;-webkit-user-select:none}
 .promo button{background:#f4f2ec;border-radius:2.4cqw;box-shadow:0 .8cqw 0 rgba(0,0,0,.35)}
 /* While solving, the bar tells nothing (and would give the answer away), so the board gets its room. */
 .mating .evalbar{display:none}
+/* Statistics */
+.stf{display:flex;gap:8px;margin-bottom:10px}.stf select{flex:1;min-width:0;min-height:44px;font-size:16px}
+.sgrid.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.strow{padding:10px 0;border-top:1px solid var(--line)}.sttop{display:flex;gap:8px;align-items:baseline;margin-bottom:5px}.sttop b:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.wl{display:flex;gap:2px;height:10px;margin-bottom:4px}.wl i{min-width:2px}.wl i:first-child{border-radius:4px 0 0 4px}.wl i:last-child{border-radius:0 4px 4px 0}.wl i:only-child{border-radius:4px}.wl .w{background:#81b64c}.wl .d{background:#8a857e}.wl .l{background:#e0533d}
+#p-stats .card .btn:not(.primary){background:#46423e}
+.stline{margin-top:10px;touch-action:pan-y;min-height:150px}.stline svg{display:block;max-width:100%}
+.stg{margin-top:12px}.stg>*{display:grid;grid-template-columns:24px 1fr 56px 64px 10px;gap:8px;align-items:center;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:4px 0}.stg button{min-height:40px;border-top:1px solid var(--line)}.stg button:disabled{cursor:default}.stg>*>:nth-child(3),.stg>*>:nth-child(4){text-align:right}.stg .ci{width:22px;height:22px;font-size:11px}
+.stt{width:100%;border-collapse:collapse}.stt td,.stt th{padding:8px 0;border-top:1px solid var(--line);text-align:right;font-weight:400}.stt tr:first-child>*{border-top:0}.stt th{color:var(--muted);font-size:12.5px}.stt td:first-child{text-align:left}
 /* Openings */
 .mating.exploring .controls{display:flex}.exploring #bBest{display:none}
 .trseg{display:flex;margin-bottom:12px}.trseg button{flex:1;min-height:40px;font-size:15px}
@@ -250,7 +259,7 @@ button,summary,.tabs,.controls{user-select:none;-webkit-user-select:none}
     <div id="coachMob" style="margin-top:12px"></div>
   </section>
   <aside class="side">
-    <nav class="tabs"><button id="t-import" class="act"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Games</button><button id="t-review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 4 3 5-7"/></svg>Review</button><button id="t-train"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></svg>Train</button></nav>
+    <nav class="tabs"><button id="t-import" class="act"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Games</button><button id="t-review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 4 3 5-7"/></svg>Review</button><button id="t-train"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></svg>Train</button><button id="t-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Stats</button></nav>
     <div class="panel" id="p-review"></div>
     <div class="panel" id="p-moves">
       <div id="coachDesk"></div>
@@ -261,13 +270,13 @@ button,summary,.tabs,.controls{user-select:none;-webkit-user-select:none}
       <details class="more"><summary>Engine lines</summary><div class="lines" id="lines"></div></details>
     </div>
     <div class="panel" id="p-train"></div>
+    <div class="panel" id="p-stats"></div>
     <div class="panel act" id="p-import">
       <div class="banner hidden" id="impMsg"></div>
       <div class="card" id="account"></div>
       <div class="pastebox hidden" id="topPaste"><b>Review your latest game</b><textarea id="topPasteTa" rows="2" placeholder="Tap here and choose Paste — the review starts by itself"></textarea></div>
       <div class="card hidden" id="picker"></div>
       <div class="card hidden" id="games"></div>
-      <details class="more hidden" id="statsBox"><summary>Your stats</summary><div id="stats"></div></details>
       <details class="more" id="addBox"><summary>Add a game another way</summary>
       <div id="months"></div>
       <label class="small muted" for="pgn">Paste a PGN (or a FEN position)</label>
@@ -2399,19 +2408,27 @@ if (typeof module !== 'undefined') module.exports = Review;
       return pkey(x.white) === me || pkey(x.black) === me;
     }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
   }
-  function phaseErr(c) {
+  function phaseErr(cl, c) {
     var o = { opening: 0, middlegame: 0, endgame: 0 };
-    S.cl.moves.forEach(function (m) { if (m.color === c && ['mistake', 'blunder', 'miss'].indexOf(m.cls) >= 0 && o[m.phase] != null) o[m.phase]++; });
+    cl.moves.forEach(function (m) { if (m.color === c && ['mistake', 'blunder', 'miss'].indexOf(m.cls) >= 0 && o[m.phase] != null) o[m.phase]++; });
     return o;
   }
   function gameKey(h) { return h.Link || [h.White, h.Black, h.UTCDate || h.Date, h.UTCTime || h.EndTime || '', h.Result].join('|'); }
-  function gradeCounts(side) { return ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'].map(function (k) { return side.counts[k]; }); }
+  // What the statistics need from a review, for each side: grades, errors and accuracy per phase, and the moves with a notable grade.
+  function sideStats(cl, sum) {
+    var o = {};
+    ['w', 'b'].forEach(function (c) {
+      var C2 = c.toUpperCase(), side = sum[c];
+      o['c' + C2] = ALL_GRADES.map(function (k) { return side.counts[k]; });
+      o['p' + C2] = phaseErr(cl, c);
+      o['a' + C2] = ['opening', 'middlegame', 'endgame'].map(function (p) { return side.phases[p]; });
+      o['m' + C2] = side.moves.filter(function (m) { return KEY_GRADES.indexOf(m.cls) >= 0; }).map(function (m) { return [m.ply, KEY_GRADES.indexOf(m.cls), m.san]; });
+    });
+    return o;
+  }
   function reviewMeta(g) {
     var h = g.headers;
-    return { player: myName(), key: gameKey(h), t: Date.now(), white: h.White || 'White', black: h.Black || 'Black', whiteElo: h.WhiteElo || '', blackElo: h.BlackElo || '', result: g.result, date: h.UTCDate || h.Date || '', tc: h.TimeControl || '', opening: S.cl.book.name || '', depth: S.depth, engine: Engine.name, accW: S.sum.w.accuracy, accB: S.sum.b.accuracy, ratW: S.sum.w.rating, ratB: S.sum.b.rating, marks: Object.keys(S.cmp || {}).length,
-      cW: gradeCounts(S.sum.w),
-      cB: gradeCounts(S.sum.b),
-      pW: phaseErr('w'), pB: phaseErr('b') };
+    return Object.assign({ player: myName(), key: gameKey(h), t: Date.now(), white: h.White || 'White', black: h.Black || 'Black', whiteElo: h.WhiteElo || '', blackElo: h.BlackElo || '', result: g.result, date: h.UTCDate || h.Date || '', tc: h.TimeControl || '', opening: S.cl.book.name || '', depth: S.depth, engine: Engine.name, accW: S.sum.w.accuracy, accB: S.sum.b.accuracy, ratW: S.sum.w.rating, ratB: S.sum.b.rating, marks: Object.keys(S.cmp || {}).length }, sideStats(S.cl, S.sum));
   }
   function saveCmp() {
     if (!S.savedId) return;
@@ -2439,14 +2456,14 @@ if (typeof module !== 'undefined') module.exports = Review;
     return 'GRCMP2 ' + JSON.stringify(data);
   }
   // Reviews saved before the latest change to the accuracy or the move grades get their numbers recalculated once.
-  var ACC_VERSION = 5;
+  var ACC_VERSION = 6;
   function updateSaved() {
     var todo = Saved.list.filter(function (x) { return x.accV !== ACC_VERSION && x.pgn && x.evals; });
     if (!todo.length) return;
     (function some() {
       var part = todo.splice(0, 5);
       part.forEach(function (x) {
-        try { var g = C.parsePGN(x.pgn), sum = R.summarize(g, R.classify(g, x.evals)); x.accW = sum.w.accuracy; x.accB = sum.b.accuracy; x.ratW = sum.w.rating; x.ratB = sum.b.rating; x.cW = gradeCounts(sum.w); x.cB = gradeCounts(sum.b); } catch (e) { }
+        try { var g = C.parsePGN(x.pgn), cl = R.classify(g, x.evals), sum = R.summarize(g, cl); x.accW = sum.w.accuracy; x.accB = sum.b.accuracy; x.ratW = sum.w.rating; x.ratB = sum.b.rating; Object.assign(x, sideStats(cl, sum)); } catch (e) { }
         x.accV = ACC_VERSION;
       });
       Saved.write(part);
@@ -3431,38 +3448,6 @@ if (typeof module !== 'undefined') module.exports = Review;
     if (meta.result === '0-1') return b ? 'win' : 'loss';
     return '';
   }
-  function renderStats() {
-    var el = $('stats'); if (!el) return;
-    var me = myName().toLowerCase();
-    var mine = me ? allRecent().filter(function (x) { return (x.white || '').toLowerCase() === me || (x.black || '').toLowerCase() === me; }) : [];
-    $('statsBox').classList.toggle('hidden', mine.length < 2);
-    if (mine.length < 2) return;
-    var w = 0, l = 0, d = 0, accs = [], errs = { m: 0, x: 0, b: 0 }, ops = {}, phases = { opening: 0, middlegame: 0, endgame: 0 };
-    mine.slice().reverse().forEach(function (x) {
-      var isW = (x.white || '').toLowerCase() === me, r = resultFor(x, me);
-      if (r === 'win') w++; else if (r === 'loss') l++; else if (r === 'draw') d++;
-      var a = isW ? x.accW : x.accB; if (a != null) accs.push(a);
-      var c = isW ? x.cW : x.cB; if (c) { errs.m += c[3] || 0; errs.x += c[4] || 0; errs.b += c[5] || 0; }
-      var pe = isW ? x.pW : x.pB; if (pe) { phases.opening += pe.opening; phases.middlegame += pe.middlegame; phases.endgame += pe.endgame; }
-      var op = (x.opening || 'Unknown').split(':')[0];
-      ops[op] = ops[op] || { n: 0, w: 0 }; ops[op].n++; if (r === 'win') ops[op].w++;
-    });
-    var avg = accs.length ? accs.reduce(function (a, b) { return a + b; }, 0) / accs.length : null;
-    var n = mine.length, top = Object.keys(ops).sort(function (a, b) { return ops[b].n - ops[a].n; }).slice(0, 3);
-    var spark = '';
-    if (accs.length > 1) {
-      var W = 260, H = 40, mn = Math.min.apply(null, accs) - 3, mx = Math.max.apply(null, accs) + 3;
-      spark = '<svg preserveAspectRatio="none" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:40px;display:block;margin-top:6px"><polyline fill="none" stroke="#81b64c" stroke-width="2" points="' + accs.map(function (a, i) { return (i / (accs.length - 1) * W).toFixed(1) + ',' + (H - (a - mn) / (mx - mn) * H).toFixed(1); }).join(' ') + '"/></svg>';
-    }
-    el.innerHTML = '<span class="small muted">' + n + ' reviewed games</span>' +
-      '<div class="sgrid"><div><div class="big2">' + w + '/' + d + '/' + l + '</div><div class="small muted">W / D / L</div></div><div><div class="big2">' + fmtAcc(avg) + '</div><div class="small muted">avg accuracy</div></div><div><div class="big2">' + (errs.b / n).toFixed(1) + '</div><div class="small muted">blunders / game</div></div><div><div class="big2">' + ((errs.m + errs.x) / n).toFixed(1) + '</div><div class="small muted">mistakes+misses / game</div></div></div>' +
-      spark + '<div class="small muted" style="margin-top:6px">Accuracy over time, oldest → newest</div>' + (function () {
-        var tot = phases.opening + phases.middlegame + phases.endgame; if (tot < 2) return '';
-        var worst = Object.keys(phases).sort(function (a, b) { return phases[b] - phases[a]; })[0];
-        return '<div class="small" style="margin-top:8px">Most of your mistakes happen in the <b>' + worst + '</b> (' + Math.round(phases[worst] / tot * 100) + '%).</div>';
-      })() +
-      '<div class="small" style="margin-top:8px">' + top.map(function (o) { return esc(o) + ' <span class="muted">· ' + ops[o].n + (ops[o].n === 1 ? ' game, ' : ' games, ') + Math.round(ops[o].w / ops[o].n * 100) + '% wins</span>'; }).join('<br>') + '</div>';
-  }
   function renderRecent() {
     renderStats();
     renderGames();
@@ -4074,6 +4059,212 @@ if (typeof module !== 'undefined') module.exports = Review;
     var help = function (fn) { return function () { if (o.busy || o.done) return; if (!o.show && o.hint == null) o.wrong++; o.msg = ''; o.state = 'ask'; fn(); renderAll(); }; };
     on('opHint', help(function () { o.hint = C.sqIdx(want.uci.slice(0, 2)); })); on('opShow', help(function () { o.show = true; }));
   }
+  /* ---------------- Statistics ---------------- */
+  // All finished games from chess.com, one short row per game. A month that is over never changes, so it is kept in the browser.
+  var ENDS = { checkmated: 'Checkmate', resigned: 'Resignation', timeout: 'Out of time', abandoned: 'Left the game', stalemate: 'Stalemate', agreed: 'Agreed', repetition: 'Repetition', insufficient: 'Too few pieces', '50move': '50-move rule', timevsinsufficient: 'Out of time, too few pieces' };
+  var CLASS_NAMES = [['rapid', 'Rapid'], ['blitz', 'Blitz'], ['bullet', 'Bullet'], ['daily', 'Daily']];
+  var PERIODS = [[30, '30 days'], [90, '90 days'], [365, '1 year'], [0, 'All time']];
+  var KEY_GRADES = ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+  var ALL_GRADES = KEY_GRADES.concat(['best', 'excellent', 'good', 'book', 'forced']);
+  // "Kings-Indian-Defense-3.Nc3" -> "King's Indian Defense"
+  function openingFamily(url) {
+    var t = String(url || '').split('/').pop().replace(/-?\d+\.+.*$/, '').replace(/-/g, ' ').replace(/\b(King|Queen|Petrov|Bird|Alekhine|Owen|Bishop)s\b/g, "$1's").replace('Caro Kann', 'Caro-Kann').trim();
+    if (!t) return 'Unknown';
+    if (/London System/.test(t)) return 'London System';
+    var m = t.match(/^.*?\b(?:Gambit (?:Declined|Accepted)|Defense|Game|Opening|Gambit|Attack|System)\b/);
+    return m ? m[0] : t;
+  }
+  function timeClass(tc) {
+    tc = String(tc || ''); if (tc.indexOf('/') > 0) return 'daily';
+    var p = tc.split('+'), s = +p[0] + 40 * (+p[1] || 0); return !s ? '' : s < 180 ? 'bullet' : s < 600 ? 'blitz' : 'rapid';
+  }
+  var Hist = {
+    V: 1, by: {}, db: null,
+    cur: function () { var k = pkey(myName()); return this.by[k] || (this.by[k] = { name: myName(), months: {}, urls: null, redo: {}, busy: false, err: '', at: 0 }); },
+    open: function () {
+      return this.db || (this.db = new Promise(function (res) {
+        try {
+          var q = indexedDB.open('game-stats', 1);
+          q.onupgradeneeded = function () { q.result.createObjectStore('months'); };
+          q.onsuccess = function () { res(q.result); }; q.onerror = q.onblocked = function () { res(null); };
+        } catch (e) { res(null); }
+      }));
+    },
+    read: function (url) {
+      return this.open().then(function (db) {
+        return db && new Promise(function (res) { try { var q = db.transaction('months').objectStore('months').get(url); q.onsuccess = function () { res(q.result && q.result.v === Hist.V ? q.result.rows : null); }; q.onerror = function () { res(null); }; } catch (e) { res(null); } });
+      });
+    },
+    keep: function (url, rows) { this.open().then(function (db) { try { if (db) db.transaction('months', 'readwrite').objectStore('months').put({ v: Hist.V, rows: rows }, url); } catch (e) { } }); },
+    row: function (x, me) {
+      if ((x.rules || 'chess') !== 'chess' || !x.white || !x.black) return null;
+      var w = pkey(x.white.username) === me, mine = w ? x.white : x.black, opp = w ? x.black : x.white;
+      if (!w && pkey(x.black.username) !== me) return null;
+      var r = mine.result === 'win' ? 'win' : opp.result === 'win' ? 'loss' : 'draw', acc = x.accuracies || {}, n = String(x.pgn || '').match(/(\d+)\.+ [^{}]*(?:\{[^}]*\}[^{}]*)?$/);
+      return { t: (x.end_time || 0) * 1000, c: w ? 'w' : 'b', cls: x.time_class || '', rated: !!x.rated, r: r, how: r === 'win' ? opp.result : mine.result, me: mine.rating || 0, opp: opp.rating || 0, name: opp.username || '?', op: openingFamily(x.eco || (/\[ECOUrl "([^"]*)/.exec(x.pgn) || [])[1]), acc: w ? acc.white : acc.black, n: n ? +n[1] : 0 };
+    },
+    // Gets the months that the chosen period needs, newest first.
+    load: function (days) {
+      var self = this, st = this.cur(), me = pkey(st.name), start = days ? new Date(Date.now() - days * DAY) : null, from = start ? start.getUTCFullYear() * 100 + start.getUTCMonth() + 1 : 0;
+      st.want = from; if (st.busy) return;
+      // two days of margin, because chess.com can be late with the last games of a month
+      var now = new Date(Date.now() - 2 * DAY), nowM = now.getUTCFullYear() * 100 + now.getUTCMonth() + 1, fresh = Date.now() - st.at > 120000;
+      if (!fresh && !this.left(st).length) return;
+      st.busy = true; st.err = '';
+      var month = function (u) { var m = /(\d{4})\/(\d{2})$/.exec(u); return m ? +m[1] * 100 + +m[2] : 0; };
+      function next() {
+        var u = self.left(st)[0]; if (!u) return null;
+        var old = month(u) < nowM;
+        return (old ? self.read(u) : Promise.resolve(null)).then(function (rows) {
+          return rows || Games.get(u).then(function (d) {
+            var rows = (d.games || []).map(function (x) { return self.row(x, me); }).filter(Boolean);
+            if (old) self.keep(u, rows);
+            return rows;
+          });
+        }).then(function (rows) {
+          st.months[u] = rows; delete st.redo[u];
+          if (!st.shown || Date.now() - st.shown > 700) { st.shown = Date.now(); renderStats(); }
+          return next();
+        });
+      }
+      (fresh ? Games.get('https://api.chess.com/pub/player/' + encodeURIComponent(st.name.toLowerCase()) + '/games/archives').then(function (d) {
+        st.urls = (d.archives || []).filter(function (u) { return String(u).indexOf('https://api.chess.com/') === 0; });
+        st.redo = {}; st.urls.forEach(function (u) { if (month(u) >= nowM) st.redo[u] = 1; }); st.at = Date.now();
+      }) : Promise.resolve()).then(next).catch(function (e) {
+        st.at = 0; st.err = e && e.status === 404 ? 'chess.com has no player called “' + st.name + '”.' : 'Could not get all your games from chess.com. Check your connection.';
+      }).then(function () { st.busy = false; st.shown = 0; renderStats(); });
+      renderStats();
+    },
+    left: function (st) {
+      return (st.urls || []).filter(function (u) { var m = /(\d{4})\/(\d{2})$/.exec(u); return (!st.months[u] || st.redo[u]) && m && +m[1] * 100 + +m[2] >= st.want; }).reverse();
+    },
+    rows: function (st) { return Object.keys(st.months).reduce(function (a, u) { return a.concat(st.months[u]); }, []).sort(function (a, b) { return a.t - b.t; }); }
+  };
+  var Stat = { days: 90, cls: 'all', grade: null, open: {}, more: {} };
+  function num(n) { return Number(n).toLocaleString('en'); }
+  function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+  function avg(a) { a = a.filter(function (x) { return x != null && !isNaN(x); }); return a.length ? a.reduce(function (s, x) { return s + (+x); }, 0) / a.length : null; }
+  function tally(rows) { var o = { win: 0, draw: 0, loss: 0, n: rows.length }; rows.forEach(function (x) { o[x.r]++; }); return o; }
+  function wdlBar(t) {
+    return '<span class="wl" role="img" aria-label="' + t.win + ' wins, ' + t.draw + ' draws, ' + t.loss + ' losses">' + [['win', 'w'], ['draw', 'd'], ['loss', 'l']].map(function (k) { return t[k[0]] ? '<i class="' + k[1] + '" style="flex:' + t[k[0]] + '"></i>' : ''; }).join('') + '</span>';
+  }
+  function wdlRow(name, rows) {
+    var t = tally(rows); if (!t.n) return '';
+    return '<div class="strow"><div class="sttop"><b>' + esc(name) + '</b><span class="muted">' + num(t.n) + ' game' + (t.n === 1 ? '' : 's') + '</span><b>' + pct(t.win, t.n) + '% won</b></div>' + wdlBar(t) + '<div class="small muted">' + num(t.win) + ' won · ' + num(t.draw) + ' drawn · ' + num(t.loss) + ' lost</div></div>';
+  }
+  function tile(v, label) { return '<div><div class="big2">' + v + '</div><div class="small muted">' + label + '</div></div>'; }
+  function fold(id, title, body) { return body ? '<details class="card opc" data-f="' + id + '"' + (Stat.open[id] ? ' open' : '') + '><summary><b>' + title + '</b><span class="muted">▾</span></summary>' + body + '</details>' : ''; }
+  function groupBy(rows, key) { var o = {}; rows.forEach(function (x) { var k = key(x); if (k != null) (o[k] = o[k] || []).push(x); }); return o; }
+  function reviewsOf(days, cls) {
+    var me = pkey(myName()), from = days ? Date.now() - days * DAY : 0;
+    return allRecent().map(function (x) {
+      var w = pkey(x.white) === me; if (!w && pkey(x.black) !== me) return null;
+      var d = /^\d{4}\.\d{2}\.\d{2}$/.test(x.date || '') ? Date.parse(x.date.replace(/\./g, '-') + 'T12:00:00Z') : x.t || 0;
+      return { id: x.id, key: x.key, t: d, cls: timeClass(x.tc), opp: w ? x.black : x.white, acc: w ? x.accW : x.accB, rat: w ? x.ratW : x.ratB, c: (w ? x.cW : x.cB) || [], p: (w ? x.pW : x.pB) || {}, a: (w ? x.aW : x.aB) || [], m: (w ? x.mW : x.mB) || [] };
+    }).filter(function (x) { return x && x.t >= from && (cls === 'all' || x.cls === cls); }).sort(function (a, b) { return b.t - a.t; });
+  }
+  function dayText(t) { return new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+  function renderStats() {
+    var el = $('p-stats'); if (!el || document.body.dataset.view !== 'stats') return;
+    if (!myName()) { el.innerHTML = '<div class="card"><b>Your statistics</b><p class="small muted">Enter your chess.com username on the Games tab first. Then you see your results, rating, openings and move grades here.</p><button class="btn primary" id="stIn" style="width:100%">Go to Games</button></div>'; $('stIn').onclick = function () { $('userChip').click(); }; return; }
+    if (Stat.grade != null) { renderGradeList(el); return; }
+    var st = Hist.cur(), from = Stat.days ? Date.now() - Stat.days * DAY : 0;
+    var period = Hist.rows(st).filter(function (x) { return x.t >= from; }), have = groupBy(period, function (x) { return x.cls; });
+    var rows = period.filter(function (x) { return Stat.cls === 'all' || x.cls === Stat.cls; }), t = tally(rows);
+    var revs = reviewsOf(Stat.days, Stat.cls);
+    var sel = function (id, list, v) { return '<select id="' + id + '">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(v) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'; };
+    var html = '<div class="stf">' + sel('stDays', PERIODS, Stat.days) + sel('stCls', [['all', 'All time controls']].concat(CLASS_NAMES), Stat.cls) + '</div>' +
+      (st.busy ? '<p class="small muted" style="margin:0 2px 10px">Getting your games from chess.com… ' + num(rows.length) + ' so far.</p>' : '') +
+      (st.err ? '<div class="banner err">' + esc(st.err) + ' <button class="btn small" id="stRetry">Try again</button></div>' : '');
+
+    // rating, for one time control at a time because each has its own
+    var main = Stat.cls !== 'all' ? Stat.cls : Object.keys(have).sort(function (a, b) { return have[b].length - have[a].length; })[0];
+    var rated = (have[main] || []).filter(function (x) { return x.rated && x.me; });
+    if (rated.length) {
+      var last = rated[rated.length - 1].me, diff = last - rated[0].me, top = Math.max.apply(null, rated.map(function (x) { return x.me; }));
+      html += '<div class="card"><b>' + esc((CLASS_NAMES.filter(function (c) { return c[0] === main; })[0] || [0, main])[1]) + ' rating</b><div class="sgrid s3">' + tile(last, 'now') + tile((diff > 0 ? '+' : diff < 0 ? '−' : '') + Math.abs(diff), 'change in the period') + tile(top, 'highest in the period') + '</div><div class="stline" id="stLine"></div></div>';
+    }
+    if (rows.length) html += '<div class="card"><b>Results</b><div style="margin-top:10px"></div>' + wdlRow('All games', rows) + wdlRow('With White', rows.filter(function (x) { return x.c === 'w'; })) + wdlRow('With Black', rows.filter(function (x) { return x.c === 'b'; })) + '</div>';
+    else if (!st.busy && !st.err) html += '<div class="card"><b>No games in this period</b><p class="small muted">Choose a longer period or another time control.</p></div>';
+
+    // move grades, from the games reviewed in the app
+    var done = {}; allRecent().forEach(function (x) { done[x.key] = 1; });
+    var g = Games.cur(), todo = ((g && g.list) || []).filter(function (x) { return !done[gameKey(x.h)]; }).slice(0, 10), n = revs.length;
+    var sum = function (i) { return revs.reduce(function (s, x) { return s + (x.c[i] || 0); }, 0); };
+    var theirs = rows.filter(function (x) { return x.acc != null; });
+    html += '<div class="card"><b>Your moves</b><p class="small muted">' + (n ? 'From the ' + n + ' game' + (n === 1 ? '' : 's') + ' you have reviewed here in this period. Tap a grade to see the moves.' : 'Review a game and every move gets a grade. The grades are added up here.') + '</p>' +
+      (n ? '<div class="sgrid s3">' + tile(fmtAcc(avg(revs.map(function (x) { return x.acc; }))), 'average accuracy') + tile(fmtAcc(Math.max.apply(null, revs.map(function (x) { return x.acc || 0; }))), 'best accuracy') + tile(Math.round(avg(revs.map(function (x) { return x.rat; })) || 0) || '–', 'average game rating') + '</div>' +
+        '<div class="stg"><div class="small muted"><span></span><span></span><span>total</span><span>per game</span><span></span></div>' + R.ORDER.concat(['forced']).map(function (k) {
+          var i = ALL_GRADES.indexOf(k), c = sum(i), tap = i < KEY_GRADES.length && c;
+          return '<button data-g="' + i + '"' + (tap ? '' : ' disabled') + '>' + iconHTML(k) + '<span>' + CL[k].label + '</span><b>' + num(c) + '</b><span class="muted">' + (c / n).toFixed(1) + '</span><span class="muted">' + (tap ? '›' : '') + '</span></button>';
+        }).join('') + '</div>' : '') +
+      (todo.length ? '<button class="btn' + (n ? '' : ' primary') + '" id="stRev" style="width:100%;margin-top:10px">Review ' + (todo.length === 1 ? 'your latest game' : 'your ' + todo.length + ' latest games') + '</button>' : '') +
+      (theirs.length ? '<p class="small muted" style="margin-bottom:0">chess.com’s own accuracy: ' + fmtAcc(avg(theirs.map(function (x) { return x.acc; }))) + ' on average in ' + num(theirs.length) + ' game' + (theirs.length === 1 ? '' : 's') + ' reviewed there.</p>' : '') + '</div>';
+
+    if (n) html += fold('phase', 'Opening, middlegame, endgame', '<table class="stt"><tr><th></th><th>Accuracy</th><th>Errors per game</th></tr>' + [['opening', 'Opening'], ['middlegame', 'Middlegame'], ['endgame', 'Endgame']].map(function (p, i) {
+      var a = avg(revs.map(function (x) { return x.a[i]; })), had = revs.filter(function (x) { return x.a[i] != null; }), e = had.reduce(function (s, x) { return s + (x.p[p[0]] || 0); }, 0);
+      return '<tr><td>' + p[1] + '</td><td>' + fmtAcc(a) + '</td><td>' + (had.length ? (e / had.length).toFixed(1) : '–') + '</td></tr>';
+    }).join('') + '</table><p class="small muted">Errors are mistakes, misses and blunders. Only games that reached the phase count.</p>');
+
+    if (rows.length) {
+      html += [['w', 'Openings with White'], ['b', 'Openings with Black']].map(function (s) {
+        var o = groupBy(rows.filter(function (x) { return x.c === s[0]; }), function (x) { return x.op; }), names = Object.keys(o).sort(function (a, b) { return o[b].length - o[a].length; }), max = Stat.more[s[0]] ? 1e9 : 6;
+        return fold('op' + s[0], s[1], names.slice(0, max).map(function (k) { return wdlRow(k, o[k]); }).join('') + (names.length > max ? '<button class="btn small" data-more="' + s[0] + '" style="width:100%;margin-top:8px">Show all ' + names.length + '</button>' : ''));
+      }).join('');
+      var ends = function (r) { var o = groupBy(rows.filter(function (x) { return x.r === r; }), function (x) { return x.how; }), all = t[r]; return all ? '<h3>' + { win: 'Wins', loss: 'Losses', draw: 'Draws' }[r] + '</h3><table class="stt">' + Object.keys(o).sort(function (a, b) { return o[b].length - o[a].length; }).map(function (k) { return '<tr><td>' + esc(ENDS[k] || 'Other') + '</td><td>' + num(o[k].length) + '</td><td>' + pct(o[k].length, all) + '%</td></tr>'; }).join('') + '</table>' : ''; };
+      html += fold('ends', 'How your games end', ends('win') + ends('loss') + ends('draw'));
+      var rr = rows.filter(function (x) { return x.rated && x.opp && x.me; }), wins = rr.filter(function (x) { return x.r === 'win'; }).sort(function (a, b) { return b.opp - a.opp; }), opps = groupBy(rows, function (x) { return x.name; }), often = Object.keys(opps).filter(function (k) { return opps[k].length > 2; }).sort(function (a, b) { return opps[b].length - opps[a].length; }).slice(0, 5);
+      html += fold('opp', 'Opponents', (rr.length ? '<div class="sgrid s3">' + tile(Math.round(avg(rr.map(function (x) { return x.opp; }))), 'average rating') + (wins.length ? tile(wins[0].opp, 'best win, against ' + esc(wins[0].name)) : '') + '</div>' : '') +
+        wdlRow('Rated 50 or more above you', rr.filter(function (x) { return x.opp - x.me >= 50; })) + wdlRow('About your rating', rr.filter(function (x) { return Math.abs(x.opp - x.me) < 50; })) + wdlRow('Rated 50 or more below you', rr.filter(function (x) { return x.me - x.opp >= 50; })) +
+        (often.length ? '<h3>Played most</h3>' + often.map(function (k) { return wdlRow(k, opps[k]); }).join('') : ''));
+      var run = 0, best = 0, lrun = 0, worst = 0; rows.forEach(function (x) { run = x.r === 'win' ? run + 1 : 0; lrun = x.r === 'loss' ? lrun + 1 : 0; best = Math.max(best, run); worst = Math.max(worst, lrun); });
+      var hour = groupBy(rows, function (x) { return Math.floor(new Date(x.t).getHours() / 6); }), day = groupBy(rows, function (x) { return (new Date(x.t).getDay() + 6) % 7; });
+      html += fold('when', 'Habits and streaks', '<div class="sgrid s3">' + tile(best, 'most wins in a row') + tile(worst, 'most losses in a row') + tile(Math.round(avg(rows.map(function (x) { return x.n || null; })) || 0), 'moves in an average game') + '</div><h3>Time of day</h3>' + ['Night, 0–6', 'Morning, 6–12', 'Afternoon, 12–18', 'Evening, 18–24'].map(function (d, i) { return wdlRow(d, hour[i] || []); }).join('') + '<h3>Day of the week</h3>' + ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(function (d, i) { return wdlRow(d, day[i] || []); }).join(''));
+    }
+
+    var pz = Pz.me(), cats = CATS.filter(function (c) { return pz.cats[c[0]]; }), lines = Object.keys(Op.me()).length, mates = Object.keys(Mates.solved()).length;
+    html += fold('train', 'Training, all time', '<div class="sgrid s3">' + tile(pz.n ? Math.round(pz.r) : '–', 'puzzle rating') + tile(pz.best || '–', 'highest') + tile(pz.n ? pct(pz.ok, pz.n) + '%' : '–', pz.n ? 'of ' + num(pz.n) + ' puzzles solved' : 'puzzles solved') + tile(lines, 'opening lines learned') + tile(mates, 'mates in one solved') + tile(Object.keys(pz.miss).length, 'puzzles to repeat') + '</div>' +
+      '<h3>Puzzle Thrill, best result</h3><table class="stt">' + [[3, '3 minutes'], [5, '5 minutes'], [0, 'Survival']].map(function (x) { return '<tr><td>' + x[1] + '</td><td>' + (pz.rush[x[0]] || '–') + '</td></tr>'; }).join('') + '</table>' +
+      (cats.length ? '<h3>Categories</h3><table class="stt">' + cats.map(function (c) { var s = pz.cats[c[0]]; return '<tr><td>' + c[1] + '</td><td>' + s[0] + ' of ' + s[1] + '</td><td>' + pct(s[0], s[1]) + '%</td></tr>'; }).join('') + '</table>' : ''));
+    el.innerHTML = html;
+
+    if (rated.length) drawRating($('stLine'), rated);
+    $('stDays').onchange = function () { Stat.days = +this.value; renderStats(); Hist.load(Stat.days); };
+    $('stCls').onchange = function () { Stat.cls = this.value; renderStats(); };
+    if ($('stRetry')) $('stRetry').onclick = function () { Hist.load(Stat.days); };
+    if ($('stRev')) $('stRev').onclick = function () { S.batch = { list: todo.map(function (x) { return x.pgn; }), i: 0 }; runBatch(); };
+    el.querySelectorAll('.opc').forEach(function (d) { d.ontoggle = function () { Stat.open[d.dataset.f] = d.open; }; });
+    el.querySelectorAll('[data-more]').forEach(function (b) { b.onclick = function () { Stat.more[b.dataset.more] = true; renderStats(); }; });
+    el.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { Stat.grade = +b.dataset.g; renderStats(); window.scrollTo(0, 0); }; });
+  }
+  // The rating after each game. Touch or point at the line to read a game.
+  function drawRating(el, rows) {
+    if (rows.length < 2) return;
+    var W = Math.max(240, el.clientWidth), H = 150, L = 38, v = rows.map(function (x) { return x.me; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+    var step = [10, 20, 25, 50, 100, 200, 500].filter(function (s) { return (hi - lo) / s <= 3; })[0] || 1000, a = Math.floor(lo / step) * step, b = Math.max(a + step, Math.ceil(hi / step) * step);
+    var X = function (i) { return L + i / (rows.length - 1) * (W - L - 8); }, Y = function (r) { return 8 + (b - r) / (b - a) * (H - 16); }, grid = '';
+    for (var g = a; g <= b; g += step) grid += '<line x1="' + L + '" x2="' + W + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#3d3a36"/><text x="' + (L - 6) + '" y="' + (Y(g) + 4) + '" text-anchor="end" font-size="11" fill="#a19d97">' + g + '</text>';
+    el.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="Rating from ' + v[0] + ' to ' + v[v.length - 1] + '">' + grid + '<polyline fill="none" stroke="#81b64c" stroke-width="2" stroke-linejoin="round" points="' + v.map(function (r, i) { return X(i).toFixed(1) + ',' + Y(r).toFixed(1); }).join(' ') + '"/><circle r="5" fill="#81b64c" stroke="#312e2b" stroke-width="2" cx="' + X(v.length - 1) + '" cy="' + Y(v[v.length - 1]) + '"/></svg><div class="small muted" id="stTip"></div>';
+    var dot = el.querySelector('circle'), tip = $('stTip');
+    var show = function (i) { var x = rows[i]; dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(x.me)); tip.textContent = dayText(x.t) + ': ' + x.me + ' after a ' + x.r + ' against ' + x.name + ' (' + x.opp + ')'; };
+    show(rows.length - 1);
+    var at = function (e) { var r = el.getBoundingClientRect(); show(Math.max(0, Math.min(rows.length - 1, Math.round((e.clientX - r.left - L) / (W - L - 8) * (rows.length - 1))))); };
+    el.onpointermove = at; el.onpointerdown = at; el.onpointerleave = function () { show(rows.length - 1); };
+  }
+  // Every move with one grade, newest first. A tap opens the game at that move.
+  function renderGradeList(el) {
+    var k = KEY_GRADES[Stat.grade], list = [];
+    reviewsOf(Stat.days, Stat.cls).forEach(function (x) { x.m.forEach(function (m) { if (m[1] === Stat.grade) list.push({ x: x, ply: m[0], san: m[2] }); }); });
+    el.innerHTML = '<button class="btn small" id="stBack">◀ Statistics</button><div class="row" style="margin:14px 0 8px">' + iconHTML(k) + '<b style="font-size:18px">' + CL[k].label + '</b><span class="muted">' + num(list.length) + ' move' + (list.length === 1 ? '' : 's') + '</span></div><div class="recent">' + list.slice(0, 200).map(function (o, i) {
+      return '<div class="it" data-i="' + i + '" role="button" tabindex="0"><div style="min-width:0;flex:1"><b>' + Math.ceil(o.ply / 2) + (o.ply % 2 ? '. ' : '... ') + esc(o.san) + '</b><div class="muted small">vs ' + esc(o.x.opp) + ' · ' + dayText(o.x.t) + '</div></div><span class="muted">›</span></div>';
+    }).join('') + '</div>' + (list.length > 200 ? '<p class="small muted">The 200 newest are shown.</p>' : '');
+    $('stBack').onclick = function () { Stat.grade = null; renderStats(); };
+    el.querySelectorAll('.it').forEach(function (d) {
+      d.onclick = function () { var o = list[+d.dataset.i], tk = S.token; openReview(o.x.id).then(function () { if (S.token !== tk) bookReady.then(function () { switchTab('moves'); go(o.ply); }); }); };
+      d.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); d.click(); } };
+    });
+  }
   /* ---------------- Account & getting games ---------------- */
   function monthUrl(u, back) {
     var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - back);
@@ -4314,8 +4505,9 @@ if (typeof module !== 'undefined') module.exports = Review;
     if (t === 'train') renderTrain();
     var was = document.body.dataset.view;
     document.body.dataset.view = t;
-    ['review', 'moves', 'import', 'train'].forEach(function (k) { $('p-' + k).classList.toggle('act', k === t); });
-    ['review', 'import', 'train'].forEach(function (k) { $('t-' + k).classList.toggle('act', k === (t !== 'moves' ? t : S.mode === 'pz' || S.mode === 'op' || S.puzzle ? 'train' : 'review')); });
+    ['review', 'moves', 'import', 'train', 'stats'].forEach(function (k) { $('p-' + k).classList.toggle('act', k === t); });
+    ['review', 'import', 'train', 'stats'].forEach(function (k) { $('t-' + k).classList.toggle('act', k === (t !== 'moves' ? t : S.mode === 'pz' || S.mode === 'op' || S.puzzle ? 'train' : 'review')); });
+    if (t === 'stats') { Stat.grade = null; renderStats(); if (myName()) Hist.load(Stat.days); }
     if (was !== t && window.innerWidth < 920) window.scrollTo(0, 0);
     if (t === 'moves' || t === 'review') setTimeout(function () { renderGraph(); afterScroll(); }, 0);
   }
@@ -4329,7 +4521,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   /* ---------------- Wire up ---------------- */
   function init() {
     buildBoard();
-    ['review', 'import', 'train'].forEach(function (k) {
+    ['review', 'import', 'train', 'stats'].forEach(function (k) {
       $('t-' + k).onclick = function () {
         // on a phone the board has the screen to itself while solving, so another tab ends it
         if (window.innerWidth < 920 && (S.mode === 'pz' || S.mode === 'op')) { if (S.mode === 'pz') exitPz(); else exitOp(); renderAll(); requestLive(); }
