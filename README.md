@@ -6,6 +6,8 @@ The Train tab has rated puzzles, puzzles by category and Puzzle Thrill, and puzz
 
 The Train tab also has openings: an explorer with the most common moves at three levels, and 48 lines for White and Black to learn move by move and then play from memory.
 
+The Stats tab adds up all your chess.com games (rating, results, openings, opponents, habits), every grade from the games you have reviewed, and your training. Finished months are kept in the browser, so they are fetched only once.
+
 Live at https://carlker.github.io/chess-analysis/
 
 ## Run it
