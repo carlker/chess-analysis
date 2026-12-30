@@ -205,6 +205,14 @@ button,summary,.tabs,.controls{user-select:none;-webkit-user-select:none}
 .promo button{background:#f4f2ec;border-radius:2.4cqw;box-shadow:0 .8cqw 0 rgba(0,0,0,.35)}
 /* While solving, the bar tells nothing (and would give the answer away), so the board gets its room. */
 .mating .evalbar{display:none}
+/* Openings */
+.mating.exploring .controls{display:flex}.exploring #bBest{display:none}
+.trseg{display:flex;margin-bottom:12px}.trseg button{flex:1;min-height:40px;font-size:15px}
+.opc>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:28px}.opc>summary::-webkit-details-marker{display:none}
+.opl{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;margin-top:6px;text-align:left;background:#46423e}.opl small{color:var(--muted);font-weight:400;white-space:nowrap}
+.opn{font-weight:800;font-size:18px;line-height:1.3}
+.opt button{display:grid;grid-template-columns:58px 40px 1fr;align-items:center;gap:6px;width:100%;min-height:42px;padding:4px 6px;border:0;border-top:1px solid var(--line);background:none;color:var(--text);text-align:left;font-size:14px;cursor:pointer}.opt button:hover{background:#3d3935}.opt .n{color:var(--muted)}
+.wdb{display:flex;height:20px;border-radius:4px;overflow:hidden;font-size:11px}.wdb i{font-style:normal;text-align:center;line-height:20px;overflow:hidden}.wdb .w{background:#f0eee9;color:#222}.wdb .d{background:#8a857e;color:#fff}.wdb .b{background:#161513;color:#eee}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* On a phone each view has the screen to itself, with the tabs at the bottom. */
 @media(max-width:919px){
@@ -289,7 +297,7 @@ button,summary,.tabs,.controls{user-select:none;-webkit-user-select:none}
       </details>
       <h3 class="recentHead">Your reviews</h3>
       <div class="recent" id="recent"></div>
-      <details class="more"><summary>About</summary><p class="small muted" style="margin-top:14px">Engine: Stockfish 19 (Stockfish.js, GPLv3) running locally in your browser. Puzzles: Lichess puzzle database (CC0). Openings: chess-opening-info (ISC) and the gm2001 master-games book. Pieces and sounds: made for this app. Accuracy uses a win-probability model; the estimated game rating is a rough guide, not an official rating.</p></details>
+      <details class="more"><summary>About</summary><p class="small muted" style="margin-top:14px">Engine: Stockfish 19 (Stockfish.js, GPLv3) running locally in your browser. Puzzles: Lichess puzzle database (CC0). Common moves: 404,000 rated games from the Lichess database, November 2026 (CC0). Beginner, Intermediate and Advanced are Lichess ratings under 1300, 1300 to 1800 and over 1800. Openings: chess-opening-info (ISC) and the gm2001 master-games book. Pieces and sounds: made for this app. Accuracy uses a win-probability model; the estimated game rating is a rough guide, not an official rating.</p></details>
     </div>
   </aside>
 </main>
@@ -1015,6 +1023,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     data.book.split(',').forEach(function (k) { set[k] = 1; });
     BOOK = { set: set, names: data.names };
   }
+  function posKey(pos) { return h32(bkey(pos)).toString(36); }
+  function openingName(pos) { var nm = BOOK && BOOK.names[posKey(pos)]; return nm ? nm.slice(nm.indexOf(' ') + 1) : ''; }
   function bookInfoGame(game) {
     if (!BOOK) return bookInfo(game.moves.map(function (m) { return m.san; }));
     var ply = 0, name = '', eco = '';
@@ -1851,7 +1861,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     return out + lines.join('\n') + '\n';
   }
 
-  return { CLASSES: CLASSES, ORDER: ORDER, winPct: winPct, wpFor: wpFor, fmtEval: fmtEval, fmtTime: fmtTime, normalize: normalize, terminalEval: terminalEval, classify: classify, summarize: summarize, tipsFor: tipsFor, explain: explain, moveWords: moveWords, lesson: lesson, keyPlies: keyPlies, describeMove: describeMove, annotatedPGN: annotatedPGN, bookInfo: bookInfo, bookInfoGame: bookInfoGame, setBook: setBook, setPolyglot: setPolyglot, polyKey: polyKey, polyMoves: polyMoves, CFG: CFG, estRating: estRating, moveLabel: moveLabel };
+  return { CLASSES: CLASSES, ORDER: ORDER, winPct: winPct, wpFor: wpFor, fmtEval: fmtEval, fmtTime: fmtTime, normalize: normalize, terminalEval: terminalEval, classify: classify, summarize: summarize, tipsFor: tipsFor, explain: explain, moveWords: moveWords, lesson: lesson, keyPlies: keyPlies, describeMove: describeMove, annotatedPGN: annotatedPGN, bookInfo: bookInfo, bookInfoGame: bookInfoGame, setBook: setBook, setPolyglot: setPolyglot, polyKey: polyKey, polyMoves: polyMoves, isPolyBook: isPolyBook, posKey: posKey, openingName: openingName, CFG: CFG, estRating: estRating, moveLabel: moveLabel };
 })();
 if (typeof module !== 'undefined') module.exports = Review;
 </script>
@@ -2025,7 +2035,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     S.token++; hush();
     if (S.analyzing) { Engine.stopAll(); S.analyzing = false; Engine.onNewWorker = null; }
     Engine.stopLive();
-    S.game = g; S.evals = []; S.cl = null; S.sum = null; S.mode = 'game'; S.explore = null; S.retry = null; S.pz = null; S.selected = null;
+    S.game = g; S.evals = []; S.cl = null; S.sum = null; S.mode = 'game'; S.explore = null; S.retry = null; S.pz = null; S.op = null; S.selected = null;
     S.ply = 0; S.savedId = (opts && opts.id) || null;
     hidePicker();
     if (!(opts && opts.puzzle)) S.puzzle = null;
@@ -2460,6 +2470,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   /* ---------------- Position helpers ---------------- */
   function curPos() {
     if (S.mode === 'pz') return S.pz.pos;
+    if (S.mode === 'op') return opPos();
     if (S.mode === 'retry' && S.retry) return S.retry.pos;
     if (S.mode === 'explore' && S.explore) return S.explore.positions[S.explore.idx];
     if (S.game) return S.game.positions[S.ply];
@@ -2467,13 +2478,14 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function curLastMove() {
     if (S.mode === 'pz') return S.pz.last;
+    if (S.mode === 'op') return S.op.idx ? S.op.moves[S.op.idx - 1] : null;
     if (S.mode === 'retry' && S.retry) return S.retry.last || null;
     if (S.mode === 'explore' && S.explore) return S.explore.idx > 0 ? S.explore.moves[S.explore.idx - 1] : (S.explore.base > 0 ? S.game.moves[S.explore.base - 1] : null);
     if (S.game && S.ply > 0) return S.game.moves[S.ply - 1];
     return null;
   }
   function curEval() {
-    if (S.mode === 'pz') return null;
+    if (S.mode === 'pz' || S.mode === 'op') return null;
     if (S.mode === 'retry' && S.retry) return S.retry.solved ? S.evals[S.retry.ply - 1] : null;
     if (S.mode === 'explore') return S.live || exploreEval(S.explore, S.explore.idx);
     return S.evals[S.ply] || (S.ply === 0 || !S.analyzing ? S.live : null);
@@ -2592,6 +2604,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function tryMark() {
     var st = '', M = S.pz, R0 = S.retry;
     if (S.mode === 'pz') st = M.last && M.last.color === M.p.color ? M.state : '';
+    else if (S.mode === 'op') st = S.op.kind === 'line' && S.op.idx && S.op.moves[S.op.idx - 1].color === S.op.line.course.side ? S.op.state : '';
     else if (S.mode === 'retry') st = R0 && R0.last && !R0.busy ? R0.state : '';
     return st === 'ok' || st === 'good' ? { ok: true, color: '#81b64c' } : st === 'bad' ? { ok: false, color: '#fa412d' } : null;
   }
@@ -2614,7 +2627,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       if (tried && last && last.to === s) html += '<div class="badge" style="background:' + tried.color + '">' + (tried.ok ? '✓' : '✕') + '</div>';
       if (legalTargets[s]) html += p ? '<div class="ring"></div>' : '<div class="dot"></div>';
       if (info && info.cls && last && last.to === s) html += '<div class="badge" style="background:' + CL[info.cls].color + '">' + (info.cls === 'book' ? iconHTML('book').replace(/^<span[^>]*>|<\/span>$/g, '') : CL[info.cls].icon) + '</div>';
-      el.className = 'sq ' + (light ? 'l' : 'd') + (S.selected === s || S.mode === 'pz' && S.pz.hint === s ? ' sel' : '') + (drag && drag.from === s && drag.moved ? ' drag-src' : '') + (checkSq === s ? ' chk' : '');
+      el.className = 'sq ' + (light ? 'l' : 'd') + (S.selected === s || S.mode === 'pz' && S.pz.hint === s || S.mode === 'op' && S.op.hint === s ? ' sel' : '') + (drag && drag.from === s && drag.moved ? ' drag-src' : '') + (checkSq === s ? ' chk' : '');
       if (sqHTML[v] !== html) { sqHTML[v] = html; el.innerHTML = html; }
     }
     renderArrows(info);
@@ -2661,6 +2674,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       var rb = S.evals[S.retry.ply - 1].lines[0];
       html += arrowSVG(C.sqIdx(rb.uci.slice(0, 2)), C.sqIdx(rb.uci.slice(2, 4)), '#81b64c');
     }
+    if (S.mode === 'op' && S.op.show && !S.op.busy && !S.op.done) { var om = S.op.line.moves[S.op.k].uci; html += arrowSVG(C.sqIdx(om.slice(0, 2)), C.sqIdx(om.slice(2, 4)), '#81b64c'); }
     var demo = S.mode === 'explore' && S.explore && S.explore.demo;
     if (S.showBest && S.mode !== 'retry' && !demo) {
       ev = curEval();
@@ -2721,7 +2735,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function markOver(s) { boardEl.querySelectorAll('.over').forEach(function (x) { x.classList.remove('over'); }); if (s >= 0) sqEls[sqToVis(s)].classList.add('over'); }
   function endDrag() { if (drag) markOver(-1); if (drag && drag.ghost) drag.ghost.remove(); drag = null; }
-  function canMove() { return S.mode === 'pz' ? !(S.pz.busy || S.pz.solved) : S.mode === 'retry' ? !(S.retry && (S.retry.busy || S.retry.solved)) : true; }
+  function canMove() { return S.mode === 'op' ? !(S.op.busy || S.op.done) : S.mode === 'pz' ? !(S.pz.busy || S.pz.solved) : S.mode === 'retry' ? !(S.retry && (S.retry.busy || S.retry.solved)) : true; }
   function tryMove(list) {
     if (list.length > 1 && list[0].promotion) {
       var pos = curPos(), col = pos.turn;
@@ -2746,6 +2760,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     S.tapped = null;
     if (S.mode === 'retry') return retryMove(m);
     if (S.mode === 'pz') return pzMove(m);
+    if (S.mode === 'op') return opMove(m);
     if (S.mode === 'game') {
       var gm = S.game && S.game.moves[S.ply];
       if (gm && gm.uci === m.uci) { S.ply++; soundFor(gm); afterNav(); return; }
@@ -2827,6 +2842,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function go(ply) {
     if (!S.game) return;
     if (S.mode === 'pz') exitPz();
+    if (S.mode === 'op') exitOp();
     if (S.mode === 'retry') exitRetry();
     if (S.mode === 'explore') { S.mode = 'game'; S.explore = null; }
     S.ply = Math.max(0, Math.min(S.game.moves.length, ply));
@@ -2842,6 +2858,11 @@ if (typeof module !== 'undefined') module.exports = Review;
       var em = S.explore.moves[d === 1 ? ni - 1 : ni];
       if (em) { S.anim = d === 1 ? em : undo(em); soundFor(d === 1 ? em : null); }
       S.explore.idx = ni; afterNav(); return;
+    }
+    if (S.mode === 'op') {
+      var o = S.op, to = o.idx + d, om = o.moves[d === 1 ? o.idx : to];
+      if (o.kind !== 'explore' || !om) return;
+      S.anim = d === 1 ? om : undo(om); soundFor(d === 1 ? om : null); o.idx = to; S.selected = null; renderAll(); return;
     }
     if (S.mode === 'retry' || S.mode === 'pz') return;
     var was = S.ply, nm = S.game && S.game.moves[S.ply];
@@ -2865,7 +2886,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   var liveTimer = null;
   function requestLive(graded) {
-    if (!Engine.ready || S.analyzing || S.mode === 'pz') { clearTimeout(liveTimer); return; }
+    if (!Engine.ready || S.analyzing || S.mode === 'pz' || S.mode === 'op') { clearTimeout(liveTimer); return; }
     gradeVariation();
     // With a single engine thread the grades go first. Otherwise a finished grade doesn't restart the live lines.
     if (gradeEngine() === Engine.main ? grading : graded) { if (!graded) clearTimeout(liveTimer); return; }
@@ -2938,9 +2959,10 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
 
   /* ---------------- Rendering ---------------- */
-  function renderTopPaste() { var tp = $('topPaste'); if (tp) tp.classList.toggle('hidden', !!S.game || S.mode === 'pz' || !myName() || Games.shown()); }
+  function renderTopPaste() { var tp = $('topPaste'); if (tp) tp.classList.toggle('hidden', !!S.game || S.mode === 'pz' || S.mode === 'op' || !myName() || Games.shown()); }
   function renderAll() {
-    document.body.classList.toggle('mating', S.mode === 'pz');
+    document.body.classList.toggle('mating', S.mode === 'pz' || S.mode === 'op');
+    document.body.classList.toggle('exploring', S.mode === 'op' && S.op.kind === 'explore');
     renderTopPaste();
     renderBoard(); renderPlayers(); renderEvalBar(); renderCoach(); renderLines(); renderGraph(); markMoveList(); renderReview(); renderControls();
   }
@@ -2967,8 +2989,9 @@ if (typeof module !== 'undefined') module.exports = Review;
     ['p', 'b', 'n', 'r', 'q'].forEach(function (t) { var miss = Math.max(0, start[t] - cnt[t]); for (var i = 0; i < miss; i++) s += pieceSVG(opp === 'w' ? t.toUpperCase() : t, 'pcc'); });
     return s;
   }
+  function opNames() { var me = S.op.line && S.op.line.course.side; return me === 'w' ? { White: 'You', Black: 'Opponent' } : me ? { White: 'Opponent', Black: 'You' } : {}; }
   function renderPlayers() {
-    var g = S.game, pos = curPos(), h = S.mode === 'pz' ? S.pz.p.h : g ? g.headers : {};
+    var g = S.game, pos = curPos(), h = S.mode === 'pz' ? S.pz.p.h : S.mode === 'op' ? opNames() : g ? g.headers : {};
     var mw = pos.material('w'), mb = pos.material('b');
     function bar(c) {
       var name = c === 'w' ? (h.White || 'White') : (h.Black || 'Black');
@@ -2984,7 +3007,9 @@ if (typeof module !== 'undefined') module.exports = Review;
     $('pBot').innerHTML = bar(S.flipped ? 'b' : 'w');
   }
   function renderControls() {
+    var o = S.mode === 'op' ? S.op : null;
     ['bPrev', 'bNext', 'bBest'].forEach(function (k) { $(k).disabled = S.mode === 'pz'; });
+    if (o) { $('bPrev').disabled = !o.idx; $('bNext').disabled = o.idx >= o.moves.length; }
     $('bBest').classList.toggle('on', S.showBest && S.mode !== 'pz');
   }
   function renderProgress(t0) {
@@ -3006,7 +3031,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function renderLines() {
     var el = $('lines'), ev = curEval(), pos = curPos();
-    if (S.mode === 'retry' || S.mode === 'pz') { el.innerHTML = ''; return; }
+    if (S.mode === 'retry' || S.mode === 'pz' || S.mode === 'op') { el.innerHTML = ''; return; }
     var depth = ev && ev.lines && ev.lines[0] ? ev.lines[0].depth : null;
     var html = linesHTML(ev, pos, 3);
     el.innerHTML = html ? '<div class="muted small" style="margin-bottom:4px">Engine lines' + (depth ? ' · depth ' + depth : '') + '</div>' + html : (Engine.ready ? '' : '<div class="muted small">Engine loading…</div>');
@@ -3153,6 +3178,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     var el = $('coach');
     var html = '';
     if (S.mode === 'pz') { renderPzCoach(el); return; }
+    if (S.mode === 'op') { renderOpCoach(el); return; }
     if (!S.game) { el.innerHTML = '<div class="muted">Move the pieces to try things out. Open a game to get a review.</div>'; return; }
     if (S.mode === 'retry' && S.retry) {
       var R0 = S.retry, info = infoAt(R0.ply);
@@ -3509,9 +3535,13 @@ if (typeof module !== 'undefined') module.exports = Review;
   }
   function renderTrain() {
     var el = $('p-train'); if (!el) return;
-    if (!myName()) { el.innerHTML = '<div id="pzHome"></div><h3>From your own games</h3><div class="card"><b>Train on your own mistakes</b><p class="small muted">Sign in with your chess.com username on the Games tab first. Every game you review then becomes puzzles here: find the move you missed. You also get every mate in one from your chess.com games.</p></div>'; renderPzHome(); return; }
-    el.innerHTML = '<div id="pzHome"></div><h3>From your own games</h3><div class="card" id="mateCard"></div><div class="card"><b>Train on your own mistakes</b><p class="small muted">Positions from your reviewed games where you made a mistake, a miss or a blunder. Find the best move.</p><div id="trainInfo" class="small muted">Collecting puzzles…</div></div>';
-    renderPzHome(); renderMates(); Mates.start();
+    var part = store('gr.train') === 'openings' ? 'openings' : 'puzzles';
+    var seg = '<div class="seg trseg">' + [['puzzles', 'Puzzles'], ['openings', 'Openings']].map(function (x) { return '<button data-v="' + x[0] + '" class="' + (x[0] === part ? 'act' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var wire = function () { el.querySelectorAll('.trseg button').forEach(function (b) { b.onclick = function () { store('gr.train', b.dataset.v); renderTrain(); }; }); };
+    if (part === 'openings') { el.innerHTML = seg + '<div id="opHome"></div>'; wire(); renderOpHome(); return; }
+    if (!myName()) { el.innerHTML = seg + '<div id="pzHome"></div><h3>From your own games</h3><div class="card"><b>Train on your own mistakes</b><p class="small muted">Sign in with your chess.com username on the Games tab first. Every game you review then becomes puzzles here: find the move you missed. You also get every mate in one from your chess.com games.</p></div>'; wire(); renderPzHome(); return; }
+    el.innerHTML = seg + '<div id="pzHome"></div><h3>From your own games</h3><div class="card" id="mateCard"></div><div class="card"><b>Train on your own mistakes</b><p class="small muted">Positions from your reviewed games where you made a mistake, a miss or a blunder. Find the best move.</p><div id="trainInfo" class="small muted">Collecting puzzles…</div></div>';
+    wire(); renderPzHome(); renderMates(); Mates.start();
     collectPuzzles().then(function (list) {
       trainCache = list;
       var info = $('trainInfo'); if (!info) return;
@@ -3758,7 +3788,7 @@ if (typeof module !== 'undefined') module.exports = Review;
   function startPz(run) {
     var p = run.next(), first = !S.pz || S.pz.run !== run;
     if (!p) { run.end(); return; }
-    Engine.stopLive(); hush();
+    Engine.stopLive(); hush(); S.op = null;
     S.mode = 'pz'; S.explore = null; S.retry = null; S.puzzle = null; S.afterFinish = null; S.batch = null; S.selected = null;
     var M = S.pz = { run: run, p: p, pos: p.base, home: p.base, last: null, homeLast: null, k: 0, hint: null, scored: false, solved: false, busy: !!p.pre, state: 'ask', msg: (p.color === 'w' ? 'White' : 'Black') + ' to move. ' + (p.mate ? 'Find the mate in one.' : 'Find the best move.') };
     S.flipped = p.color === 'b';
@@ -3857,6 +3887,192 @@ if (typeof module !== 'undefined') module.exports = Review;
     on('pzAgain', function () { startRush(run.min); });
     on('pzGame', function () { openMateGame(p.own); });
     on('pzAna', function () { var c = p.color; loadText(p.base.after(C.uciToMove(p.base, p.pre)).fen()); S.persp = c; S.flipped = c === 'b'; renderAll(); });
+  }
+  /* ---------------- Openings: common moves and lines to practise ---------------- */
+  // explorer.json: what players at three levels play and how it goes. lines.json: the lines, with a reason for each of your moves.
+  var LEVELS = ['Beginner', 'Intermediate', 'Advanced'], SIDES = [['w', 'With White'], ['b', 'With Black']];
+  function getJSON(file) { return fetch(file).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  var Op = {
+    courses: null, moves: null, games: 0, err: false, loading: null, open: {},
+    load: function () {
+      var self = this;
+      return this.loading || (this.loading = Promise.all([getJSON('lines.json'), getJSON('explorer.json'), bookReady]).then(function (r) {
+        self.moves = {};
+        r[1].p.split('\n').forEach(function (l) { var i = l.indexOf(' '); self.moves[l.slice(0, i)] = l.slice(i + 1); });
+        self.games = r[1].games;
+        r[0].courses.forEach(function (c) {
+          c.lines.forEach(function (l) {
+            l.course = c; l.id = c.id + '/' + l.name;
+            l.moves = l.moves.map(function (t) { var i = t.indexOf(' '); return i < 0 ? { uci: t, why: '' } : { uci: t.slice(0, i), why: t.slice(i + 1) }; });
+          });
+        });
+        self.courses = r[0].courses; self.err = false;
+      }).catch(function () { self.err = true; self.loading = null; }));
+    },
+    // The moves played in a position at one level: how many games, and how often White won or it was a draw, in percent.
+    stats: function (pos, level) {
+      var t = this.moves && this.moves[R.posKey(pos)]; if (!t) return [];
+      var out = t.split(';').map(function (x) {
+        var a = x.split(','), i = 1;
+        for (var b = 0; b < level; b++) i += a[i] === '0' ? 1 : 3;
+        var m = C.uciToMove(pos, a[0]);
+        return m && +a[i] ? { m: m, san: pos.san(m), n: +a[i], w: +a[i + 1], d: +a[i + 2] } : null;
+      }).filter(Boolean).sort(function (a, b) { return b.n - a.n; });
+      var all = out.reduce(function (s, x) { return s + x.n; }, 0);
+      out.forEach(function (x) { x.share = Math.round(x.n / all * 100); });
+      return out;
+    },
+    level: function () {
+      var l = store('gr.oplevel'); if (l != null) return l;
+      var r = Pz.startRating(); return r < 1000 ? 0 : r < 1500 ? 1 : 2; // Lichess ratings run higher than chess.com's
+    },
+    // progress, kept per player in this browser: line id -> { k: times repeated, t: next time }
+    me: function () { return (store('gr.op') || {})[pkey(myName())] || {}; },
+    // A line played without a mistake comes back after longer and longer pauses, otherwise the next day.
+    result: function (id, ok) {
+      var all = store('gr.op') || {}, u = all[pkey(myName())] || (all[pkey(myName())] = {}), was = u[id], now = Date.now();
+      if (ok && was && was.t > now) return; // practised again before it was due
+      var k = !ok ? 0 : was ? Math.min(was.k + 1, REPEAT.length - 1) : 0;
+      u[id] = { k: k, t: now + REPEAT[k] * DAY }; store('gr.op', all);
+    },
+    lines: function () { return this.courses.reduce(function (a, c) { return a.concat(c.lines); }, []); },
+    due: function () { var u = this.me(), now = Date.now(); return this.lines().filter(function (l) { return u[l.id] && u[l.id].t <= now; }); }
+  };
+  function renderOpHome() {
+    var el = $('opHome'); if (!el) return;
+    if (!Op.courses) {
+      el.innerHTML = '<div class="card"><b>Openings</b><p class="small muted">' + (Op.err ? 'Could not load the openings. Check your connection.' : 'Loading openings…') + '</p>' + (Op.err ? '<button class="btn" id="opRetry">Try again</button>' : '') + '</div>';
+      if (Op.err) $('opRetry').onclick = function () { Op.err = false; renderOpHome(); }; else Op.load().then(renderOpHome);
+      return;
+    }
+    var u = Op.me(), due = Op.due();
+    el.innerHTML = '<div class="card"><b>Explore openings</b><p class="small muted">See the most common moves in any position, and how often they win at your level.</p><button class="btn primary" id="opExp" style="width:100%">Explore</button></div>' +
+      (due.length ? '<div class="card"><b>Time to repeat</b><p class="small muted">Lines you have learned stay in your memory if you play them again now and then.</p><button class="btn primary" id="opDue" style="width:100%">Repeat ' + due.length + ' line' + (due.length === 1 ? '' : 's') + '</button></div>' : '') +
+      SIDES.map(function (s) {
+        return '<h3>' + s[1] + '</h3>' + Op.courses.filter(function (c) { return c.side === s[0]; }).map(function (c) {
+          var n = c.lines.filter(function (l) { return u[l.id]; }).length;
+          return '<details class="card opc" data-c="' + c.id + '"' + (Op.open[c.id] ? ' open' : '') + '><summary><b>' + esc(c.name) + '</b><span class="small muted">' + n + ' of ' + c.lines.length + '</span></summary><p class="small muted">' + esc(c.about) + '</p>' +
+            c.lines.map(function (l, i) { return '<button class="btn opl" data-i="' + i + '"><span>' + esc(l.name) + '</span><small>' + (!u[l.id] ? 'Learn' : u[l.id].t <= Date.now() ? 'Repeat' : '✓ Learned') + '</small></button>'; }).join('') + '</details>';
+        }).join('');
+      }).join('');
+    $('opExp').onclick = startExplorer;
+    if ($('opDue')) $('opDue').onclick = function () { startLines(mixed(due), 0, true); };
+    el.querySelectorAll('.opc').forEach(function (d) {
+      var c = Op.courses.filter(function (x) { return x.id === d.dataset.c; })[0];
+      d.ontoggle = function () { Op.open[c.id] = d.open; };
+      d.querySelectorAll('.opl').forEach(function (b) { b.onclick = function () { startLines(c.lines, +b.dataset.i, !!u[c.lines[+b.dataset.i].id]); }; });
+    });
+  }
+  function enterOp(o) {
+    var first = S.mode !== 'op';
+    if (S.mode === 'pz') exitPz();
+    Engine.stopLive(); hush();
+    S.mode = 'op'; S.explore = null; S.retry = null; S.puzzle = null; S.afterFinish = null; S.batch = null; S.selected = null; S.threat = null;
+    S.op = o;
+    if (first) switchTab('moves');
+    renderAll();
+    if (first && window.innerWidth < 920) window.scrollTo(0, 0);
+  }
+  function exitOp() { S.mode = 'game'; S.op = null; S.selected = null; S.flipped = S.persp === 'b'; }
+  function stopOp() { exitOp(); switchTab('train'); renderAll(); requestLive(); if (window.innerWidth < 920) $('t-train').scrollIntoView(); }
+  function opPos() { return S.op.positions[S.op.idx]; }
+  // The latest name on the way to the position on the board.
+  function opName() {
+    var o = S.op, n = '';
+    for (var i = 1; i <= o.idx; i++) n = R.openingName(o.positions[i]) || n;
+    return n;
+  }
+  function opPlay(m) {
+    var o = S.op, mv = mkMove(opPos(), m);
+    o.moves = o.moves.slice(0, o.idx); o.positions = o.positions.slice(0, o.idx + 1);
+    o.moves.push(mv); o.positions.push(opPos().after(m)); o.idx++;
+    S.selected = null; soundFor(mv); return mv;
+  }
+  function opMoves() {
+    var o = S.op;
+    return o.moves.map(function (m, j) { var p = o.positions[j]; return (m.color === 'w' ? p.full + '. ' : '') + (j === o.idx - 1 ? '<b>' + esc(m.san) + '</b>' : esc(m.san)); }).join(' ');
+  }
+
+  /* The explorer: every move is allowed, and the common ones are listed. */
+  function startExplorer() { S.flipped = false; enterOp({ kind: 'explore', positions: [new C.Position()], moves: [], idx: 0 }); }
+  function renderExplorer(el) {
+    var o = S.op, pos = opPos(), lv = Op.level(), list = Op.stats(pos, lv), games = list.reduce(function (s, x) { return s + x.n; }, 0);
+    el.innerHTML = '<div class="ttl opn">' + esc(opName() || (o.idx ? 'Unnamed opening' : 'Starting position')) + '</div>' +
+      '<p class="small vline">' + (opMoves() || '<span class="muted">Tap a move in the list, or play one on the board.</span>') + '</p>' +
+      '<div class="seg" id="opLv" style="display:flex;margin:10px 0">' + LEVELS.map(function (t, i) { return '<button data-v="' + i + '" class="' + (i === lv ? 'act' : '') + '" style="flex:1">' + t + '</button>'; }).join('') + '</div>' +
+      (list.length ? '<div class="opt">' + list.slice(0, 8).map(function (x, i) {
+        var b = 100 - x.w - x.d, lab = function (n) { return n >= 14 ? n + '%' : ''; };
+        return '<button data-i="' + i + '" aria-label="' + esc(x.san) + ', ' + x.share + '% of games. White wins ' + x.w + '%, draws ' + x.d + '%, Black wins ' + b + '%"><b>' + esc(x.san) + '</b><span class="n">' + x.share + '%</span><span class="wdb"><i class="w" style="width:' + x.w + '%">' + lab(x.w) + '</i><i class="d" style="width:' + x.d + '%">' + lab(x.d) + '</i><i class="b" style="width:' + b + '%">' + lab(b) + '</i></span></button>';
+      }).join('') + '</div><p class="small muted">' + games.toLocaleString('en') + ' game' + (games === 1 ? '' : 's') + '. The bar shows White wins, draws and Black wins.</p>' :
+        '<p class="muted">' + (pos.moves().length ? 'Too few games from here at this level. You can still play on, or analyse the position.' : 'The game is over.') + '</p>') +
+      '<div class="row" style="margin-top:10px"><button class="btn small" id="opAna">Analyse</button>' + (o.idx ? '<button class="btn small" id="opReset">Start over</button>' : '') + '<button class="btn small" id="opStop">Close</button></div>';
+    el.querySelectorAll('.opt button').forEach(function (b) { b.onclick = function () { S.anim = list[+b.dataset.i].m; opPlay(S.anim); renderAll(); }; });
+    el.querySelectorAll('#opLv button').forEach(function (b) { b.onclick = function () { store('gr.oplevel', +b.dataset.v); renderCoach(); }; });
+    $('opAna').onclick = opAnalyse; $('opStop').onclick = stopOp;
+    if ($('opReset')) $('opReset').onclick = function () { o.idx = 0; o.moves = []; o.positions = o.positions.slice(0, 1); renderAll(); };
+  }
+  function opAnalyse() { var f = S.flipped; loadText(opPos().fen()); S.persp = f ? 'b' : 'w'; S.flipped = f; renderAll(); }
+
+  /* A line on the board. First the moves are shown with the reason, then you play them from memory. */
+  function startLines(list, i, known) {
+    var l = list[i];
+    S.flipped = l.course.side === 'b';
+    enterOp({ kind: 'line', list: list, i: i, line: l, learn: !known, positions: [new C.Position()], moves: [], idx: 0, k: 0, wrong: 0, tries: 0, state: 'ask', msg: '', busy: false, done: false, show: false, hint: null });
+    opNext();
+  }
+  function opLater(o, ms, fn) { setTimeout(function () { if (S.op === o) fn(); }, ms); }
+  // Plays the opponent's move if it is their turn.
+  function opNext() {
+    var o = S.op, l = o.line, me = l.course.side;
+    o.show = o.learn; o.hint = null; o.tries = 0;
+    if (o.k >= l.moves.length) { opDone(); return; }
+    if (opPos().turn !== me) {
+      o.busy = true; renderAll();
+      opLater(o, o.k ? 900 : 500, function () { S.anim = C.uciToMove(opPos(), l.moves[o.k].uci); opPlay(S.anim); o.k++; o.busy = false; opNext(); });
+      return;
+    }
+    o.busy = false; renderAll();
+  }
+  function opDone() {
+    var o = S.op; o.done = true; o.busy = false; o.state = 'ok';
+    if (!o.learn) Op.result(o.line.id, !o.wrong);
+    sound('right'); renderAll();
+  }
+  function opMove(m) {
+    var o = S.op;
+    if (o.kind === 'explore') { opPlay(m); renderAll(); return; }
+    var want = o.line.moves[o.k], pos = opPos();
+    if (m.uci === want.uci) {
+      var mv = opPlay(m); o.k++; o.state = 'good'; o.last = mv.san + (want.why ? ': ' + want.why : ''); o.msg = ''; opNext(); return;
+    }
+    var san = pos.san(m), good = R.isPolyBook(pos, m.uci);
+    S.anim = null; opPlay(m); o.busy = true; o.state = good ? 'ask' : 'bad'; o.tries++;
+    if (!good) { sound('wrong'); if (!o.learn) o.wrong++; }
+    o.msg = good ? san + ' is a good move too, but this line goes another way. Try again.' : san + ' is not the move here. Try again.';
+    if (o.tries > 1) o.show = true;
+    renderAll();
+    opLater(o, 1300, function () { S.anim = undo(o.moves[o.idx - 1]); o.idx--; o.moves.pop(); o.positions.pop(); o.busy = false; renderAll(); });
+  }
+  function renderOpCoach(el) {
+    var o = S.op; if (o.kind === 'explore') { renderExplorer(el); return; }
+    var l = o.line, want = l.moves[o.k], pos = opPos(), more = o.i + 1 < o.list.length;
+    var b = function (id, t, main) { return '<button class="btn small' + (main ? ' primary' : '') + '" id="' + id + '">' + t + '</button>'; };
+    var color = o.state === 'bad' ? '#fa412d' : o.state === 'ask' ? '#749bbf' : '#81b64c', icon = o.state === 'bad' ? '✕' : o.state === 'ask' ? '?' : '✔';
+    var mine = want && !o.busy && pos.turn === l.course.side, step = '';
+    if (o.done) step = '<p><b>' + (o.learn ? 'That is the line. Now play it from memory.' : o.wrong ? 'Done, with ' + o.wrong + ' mistake' + (o.wrong === 1 ? '' : 's') + '. It comes back tomorrow.' : 'All correct! It comes back later, so that it sticks.') + '</b></p>';
+    else if (o.msg) step = '<p><b>' + esc(o.msg) + '</b></p>';
+    else if (mine) step = '<p><b>' + (o.show ? 'Play ' + esc(pos.san(C.uciToMove(pos, want.uci))) + '.</b> ' + esc(want.why) : 'Your move.</b>') + '</p>';
+    el.innerHTML = '<div class="coach"><span class="ci" style="background:' + color + '">' + icon + '</span><div style="flex:1;min-width:0"><div class="ttl">' + esc(l.name) + '</div><p class="small muted">' + esc(l.course.name) + ' · ' + (o.learn ? 'learning' : 'from memory') + '</p>' +
+      (o.last && !o.msg && !(o.learn && mine) ? '<p>' + esc(o.last) + '</p>' : '') + step + '<p class="small vline">' + opMoves() + '</p>' +
+      '<div class="row" style="margin-top:10px">' + (o.done ? (o.learn ? b('opMem', 'Play from memory ▶', 1) : (o.wrong ? b('opMem', 'Try again', 1) : '') + (more ? b('opMore', 'Next line ▶', !o.wrong) : '')) + b('opFrom', 'Explore from here') : o.learn ? b('opSkip', 'Play from memory') : b('opHint', 'Hint') + b('opShow', 'Show move')) + b('opStop', o.done && !more ? 'Finish' : 'Stop') + '</div></div></div>';
+    var on = function (id, fn) { if ($(id)) $(id).onclick = fn; };
+    on('opStop', stopOp);
+    on('opMem', function () { startLines(o.list, o.i, true); }); on('opSkip', function () { startLines(o.list, o.i, true); });
+    on('opMore', function () { var u = Op.me(); startLines(o.list, o.i + 1, !!u[o.list[o.i + 1].id]); });
+    on('opFrom', function () { S.op = { kind: 'explore', positions: o.positions, moves: o.moves, idx: o.idx }; renderAll(); });
+    // The hint marks the piece. A hint or a shown move counts as a mistake, so that the line comes back sooner.
+    var help = function (fn) { return function () { if (o.busy || o.done) return; if (!o.show && o.hint == null) o.wrong++; o.msg = ''; o.state = 'ask'; fn(); renderAll(); }; };
+    on('opHint', help(function () { o.hint = C.sqIdx(want.uci.slice(0, 2)); })); on('opShow', help(function () { o.show = true; }));
   }
   /* ---------------- Account & getting games ---------------- */
   function monthUrl(u, back) {
@@ -4099,7 +4315,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     var was = document.body.dataset.view;
     document.body.dataset.view = t;
     ['review', 'moves', 'import', 'train'].forEach(function (k) { $('p-' + k).classList.toggle('act', k === t); });
-    ['review', 'import', 'train'].forEach(function (k) { $('t-' + k).classList.toggle('act', k === (t !== 'moves' ? t : S.mode === 'pz' || S.puzzle ? 'train' : 'review')); });
+    ['review', 'import', 'train'].forEach(function (k) { $('t-' + k).classList.toggle('act', k === (t !== 'moves' ? t : S.mode === 'pz' || S.mode === 'op' || S.puzzle ? 'train' : 'review')); });
     if (was !== t && window.innerWidth < 920) window.scrollTo(0, 0);
     if (t === 'moves' || t === 'review') setTimeout(function () { renderGraph(); afterScroll(); }, 0);
   }
@@ -4113,9 +4329,13 @@ if (typeof module !== 'undefined') module.exports = Review;
   /* ---------------- Wire up ---------------- */
   function init() {
     buildBoard();
-    $('t-review').onclick = function () { switchTab('review'); };
-    $('t-import').onclick = function () { switchTab('import'); };
-    $('t-train').onclick = function () { switchTab('train'); };
+    ['review', 'import', 'train'].forEach(function (k) {
+      $('t-' + k).onclick = function () {
+        // on a phone the board has the screen to itself while solving, so another tab ends it
+        if (window.innerWidth < 920 && (S.mode === 'pz' || S.mode === 'op')) { if (S.mode === 'pz') exitPz(); else exitOp(); renderAll(); requestLive(); }
+        switchTab(k);
+      };
+    });
     $('bPrev').onclick = function () { step(-1); };
     $('bNext').onclick = function () { step(1); };
     $('bFlip').onclick = function () { S.flipped = !S.flipped; renderAll(); };
@@ -4169,6 +4389,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     document.addEventListener('keydown', function (e) {
       if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (S.mode === 'pz' && e.key !== 'f') { if (e.key === 'Escape') stopPz(); return; }
+      if (S.mode === 'op' && !/^(f|ArrowLeft|ArrowRight)$/.test(e.key)) { if (e.key === 'Escape') stopOp(); return; }
       if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
       else if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
       else if (e.key === 'Home') go(0);
