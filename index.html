@@ -1220,8 +1220,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       // Miss (chess.com): failing to capitalise on the opponent's mistake, losing the chance of a winning position
       var oppErred = prevInfo && prevInfo.loss != null && prevInfo.loss >= CFG.inaccuracy;
       if (oppErred && ['inaccuracy', 'mistake', 'blunder'].indexOf(cls) >= 0 && loss >= CFG.missMin && wb >= CFG.missWinning && wa < CFG.missWinning && wa >= 100 - CFG.winning - 10) cls = 'miss';
-      // Also a Miss: a big swing that only lets a win slip into a roughly even game. A blunder damages your own position.
-      if (cls === 'blunder' && wb >= CFG.winning && wa >= 40) { cls = 'miss'; info.lostWin = !oppErred; }
+      // Also a Miss: a big swing that only lets a win slip, without leaving you lost. A blunder damages your own position.
+      if (cls === 'blunder' && wb >= CFG.winning && wa >= 100 - CFG.winning) { cls = 'miss'; info.lostWin = !oppErred; }
       if ((cls === 'best' || (cls === 'excellent' && elo < 1600)) && legalCount > 1) {
         var posB = pos[i - 1], posA = pos[i];
         var trulyBest = best && best.uci === mv.uci;
@@ -1961,11 +1961,13 @@ if (typeof module !== 'undefined') module.exports = Review;
             res(collect());
           }
         };
+        if (opts.fresh) self.send('ucinewgame');
         self.send('setoption name MultiPV value ' + (opts.multipv || 1));
         self.send('position fen ' + fen);
         var go = 'go';
         var depth = Engine.isFallback ? Math.min(opts.depth || 5, 5) : opts.depth;
         if (depth) go += ' depth ' + depth;
+        if (opts.nodes) go += ' nodes ' + opts.nodes;
         if (opts.movetime) go += ' movetime ' + opts.movetime;
         if (opts.searchmoves && opts.searchmoves.length) go += ' searchmoves ' + opts.searchmoves.join(' ');
         self.send(go);
@@ -2116,22 +2118,27 @@ if (typeof module !== 'undefined') module.exports = Review;
     }
     function tick() { done++; S.progress = Math.min(1, done / total); partial(t0); }
     function search(inst, idx, time, extra) {
+      // Counted in positions, and each group of searches starts with an empty memory (see fresh), so that a game gets the same grades every time and on every device.
+      // The time is only a limit for slow devices. The small built-in engine can't count, so it still goes by time.
       var pos = g.positions[idx], o = { depth: 40, movetime: time, multipv: 1 };
+      if (!Engine.isFallback) { o.nodes = Math.round(time * NODES_PER_MS); o.movetime = time * 6; }
       if (extra) for (var k in extra) o[k] = extra[k];
       return inst.analyze(pos.fen(), o).then(function (raw) { return raw ? R.normalize(pos, raw) : null; });
     }
-    // Pass 1: contiguous chunks searched from the end of the game backwards, so each
-    // search reuses the hash table filled by the positions that come after it.
-    var chunks = [], size = Math.max(4, Math.ceil(todo.length / Math.max(1, Engine.workerCount()) / 2));
+    // The first search of every group clears the engine's memory. The groups have a fixed size, so the threads don't matter.
+    var fresh = { fresh: true };
+    // Pass 1: groups searched from the end of the game backwards, so each
+    // search reuses the memory filled by the positions that come after it.
+    var chunks = [], size = 16;
     for (var c = 0; c < todo.length; c += size) chunks.push(todo.slice(c, c + size).reverse());
     chunks.reverse();
     Engine.pool.forEach(function (p) { p.chain = p.chain.then(function () { p.send('ucinewgame'); }); });
     renderAll();
     runJobs(tok, chunks, function (inst, chunk) {
-      return chunk.reduce(function (pr, idx) {
+      return chunk.reduce(function (pr, idx, n) {
         return pr.then(function () {
           if (tok !== S.token) return;
-          return search(inst, idx, idx < bookPly ? Math.max(40, Math.round(mt / 3)) : mt).then(function (ev) { if (ev && tok === S.token) { S.evals[idx] = ev; tick(); } });
+          return search(inst, idx, idx < bookPly ? Math.max(40, Math.round(mt / 3)) : mt, n ? null : fresh).then(function (ev) { if (ev && tok === S.token) { S.evals[idx] = ev; tick(); } });
         });
       }, Promise.resolve());
     }).then(function () {
@@ -2157,17 +2164,17 @@ if (typeof module !== 'undefined') module.exports = Review;
       return runJobs(tok, vchunks, function (inst, ch) {
         if (ch.played) {
           var k = ch.played, mv = g.moves[k - 1];
-          return search(inst, k - 1, mt * 3, { searchmoves: [mv.uci] }).then(function (ev) {
+          return search(inst, k - 1, mt * 3, { fresh: true, searchmoves: [mv.uci] }).then(function (ev) {
             if (tok !== S.token) return;
             var l = ev && ev.lines && ev.lines[0];
             if (l && l.uci === mv.uci && S.evals[k - 1]) S.evals[k - 1].pl = { uci: l.uci, cp: l.cp, mate: l.mate, wp: l.wp };
             tick();
           });
         }
-        return ch.reduce(function (pr, idx) {
+        return ch.reduce(function (pr, idx, n) {
           return pr.then(function () {
             if (tok !== S.token) return;
-            return search(inst, idx, mt * 3).then(function (ev) {
+            return search(inst, idx, mt * 3, n ? null : fresh).then(function (ev) {
               if (ev && tok === S.token) { var old = S.evals[idx]; if (!old || !old.lines[0] || ev.lines[0] && ev.lines[0].depth >= old.lines[0].depth) { if (old && old.pl) ev.pl = old.pl; S.evals[idx] = ev; } tick(); }
             });
           });
@@ -2189,7 +2196,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       return runJobs(tok, jobs, function (inst, ch) {
         if (ch.played) {
           var k = ch.played, mv = g.moves[k - 1];
-          return search(inst, k - 1, mt * 4, { searchmoves: [mv.uci] }).then(function (ev) {
+          return search(inst, k - 1, mt * 4, { fresh: true, searchmoves: [mv.uci] }).then(function (ev) {
             if (tok !== S.token) return;
             var l = ev && ev.lines && ev.lines[0];
             if (l && l.uci === mv.uci && S.evals[k - 1]) S.evals[k - 1].pl = { uci: l.uci, cp: l.cp, mate: l.mate, wp: l.wp };
@@ -2197,7 +2204,7 @@ if (typeof module !== 'undefined') module.exports = Review;
           });
         }
         var idx = ch[0];
-        return search(inst, idx, mt * 4).then(function (ev) {
+        return search(inst, idx, mt * 4, fresh).then(function (ev) {
           if (ev && tok === S.token) { var old = S.evals[idx]; if (ev.lines[0]) { if (old && old.pl) ev.pl = old.pl; if (old && old.lines[1] && !ev.lines[1]) ev.lines[1] = old.lines[1]; S.evals[idx] = ev; } tick(); }
         });
       });
@@ -2212,7 +2219,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       return runJobs(tok, jobs, function (inst, k) {
         var p0 = g.positions[k - 1], bestUci = S.evals[k - 1].lines[0].uci;
         var others = p0.moves().filter(function (m) { return m.uci !== bestUci; }).map(function (m) { return m.uci; });
-        return search(inst, k - 1, Math.max(80, mt), { searchmoves: others }).then(function (ev) {
+        return search(inst, k - 1, Math.max(80, mt), { fresh: true, searchmoves: others }).then(function (ev) {
           if (tok !== S.token) return;
           if (ev && ev.lines[0] && ev.lines[0].uci !== bestUci) S.evals[k - 1].lines[1] = ev.lines[0];
           tick();
@@ -2223,6 +2230,7 @@ if (typeof module !== 'undefined') module.exports = Review;
       S.analyzing = false; finishAnalysis(true);
     });
   }
+  var NODES_PER_MS = 400;
   var partialT = 0;
   function partial(t0) {
     renderProgress(t0);
