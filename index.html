@@ -1146,8 +1146,12 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       if (!sc.length) sc.push(sb[sb.length - 1]);
       secondKeeps = Math.max.apply(null, sc) >= base - 1;
     }
-    // a: the move puts a piece en prise (or leaves a bigger one en prise than before)
-    if (ha.value >= 3 && ha.value > hb && ha.value - capVal >= 2 && netLossAt(after, ha.sq, c) - capVal >= minNet) return true;
+    // a: the move puts a piece en prise (or leaves a bigger one en prise than before). Only pieces the opponent may
+    // legally take count: with a check, a piece that looks attacked is often safe.
+    if (after.moves().some(function (m) {
+      var v = m.captured ? C.VAL[m.captured.toLowerCase()] : 0;
+      return v >= 3 && v > hb && v - capVal >= 2 && netLossAt(after, m.to, c) - capVal >= minNet;
+    })) return true;
     // b: an attacked piece is deliberately left hanging although it could have been saved
     if (hb >= 3 && ha.value >= 3 && ha.sq === hbI.sq && move.from !== hbI.sq && secondKeeps && !after.inCheck() && netLossAt(after, ha.sq, c) - capVal >= minNet && (offersMoved || !oldOffer(ha.sq))) return true;
     // the moved piece goes where the exchange loses material, although it is protected
@@ -2490,7 +2494,7 @@ if (typeof module !== 'undefined') module.exports = Review;
     return 'GRCMP2 ' + JSON.stringify(data);
   }
   // Reviews saved before the latest change to the accuracy or the move grades get their numbers recalculated once.
-  var ACC_VERSION = 7;
+  var ACC_VERSION = 8;
   function updateSaved() {
     var todo = Saved.list.filter(function (x) { return x.accV !== ACC_VERSION && x.pgn && x.evals; });
     if (!todo.length) return;
